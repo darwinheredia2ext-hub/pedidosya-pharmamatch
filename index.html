@@ -1,1 +1,2702 @@
 # pedidosya-pharmamatch
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PedidosYa PharmaMatch — Conciliador Farmacéutico & Detector de Duplicados</title>
+  <script>
+    window.configureTailwind = function () {
+      if (typeof window.tailwind !== 'undefined') {
+        window.tailwind.config = {
+          theme: {
+            extend: {
+              fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+              colors: {
+                peya: {
+                  DEFAULT: '#EA044E',
+                  dark: '#C8003E',
+                  light: '#FFF0F5',
+                  border: '#FECDD3'
+                }
+              }
+            }
+          }
+        };
+      }
+    };
+  </script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com" onload="window.configureTailwind && window.configureTailwind()"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- SheetJS para Excel (.xlsx / .xls) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- PapaParse para CSV masivos -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    window.configureTailwind();
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    /* Respaldo CSS directo para los tokens de color de PedidosYa */
+    .bg-peya { background-color: #EA044E !important; }
+    .hover\:bg-peya:hover { background-color: #EA044E !important; }
+    .hover\:bg-peya-dark:hover { background-color: #C8003E !important; }
+    .bg-peya-light { background-color: #FFF0F5 !important; }
+    .bg-peya-light\/50 { background-color: rgba(255, 240, 245, 0.5) !important; }
+    .hover\:bg-peya-light:hover { background-color: #FFF0F5 !important; }
+    .text-peya { color: #EA044E !important; }
+    .hover\:text-peya:hover { color: #EA044E !important; }
+    .border-peya { border-color: #EA044E !important; }
+    .hover\:border-peya:hover { border-color: #EA044E !important; }
+    .focus\:border-peya:focus { border-color: #EA044E !important; }
+    .border-peya-border { border-color: #FECDD3 !important; }
+    .hover\:border-peya-border:hover { border-color: #FECDD3 !important; }
+    .accent-peya { accent-color: #EA044E !important; }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    .dropzone-active {
+      border-color: #EA044E !important;
+      background-color: #FFF0F5 !important;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      accent-color: #EA044E;
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-peya flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
+          <i class="fa-solid fa-mortar-pestle"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+              PedidosYa <span class="text-peya">PharmaMatch</span>
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-peya-light text-peya border border-peya-border">
+              Área Farmacia · Motor O(1) + ATC
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Conciliador de Catálogos, Código Farmacéutico Estandarizado y Detector de Duplicados</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Toolbar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnLoadRealDemo" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition flex items-center gap-1.5 border border-slate-200">
+          <i class="fa-solid fa-flask text-peya"></i>
+          <span>Cargar Ejemplo Real (PedidosYa + Partner)</span>
+        </button>
+        <button id="btnStressTest" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 border border-amber-200">
+          <i class="fa-solid fa-bolt text-amber-600"></i>
+          <span>Simular Súper Catálogo (50,000 Prod.)</span>
+        </button>
+        <div class="h-5 w-px bg-slate-200 hidden md:block"></div>
+        <button id="btnExportExcel" disabled class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:pointer-events-none text-white transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-file-excel"></i>
+          <span>Exportar Excel (.xlsx)</span>
+        </button>
+        <button id="btnExportCSV" disabled class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 disabled:opacity-40 disabled:pointer-events-none text-white transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-file-csv"></i>
+          <span>Exportar CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST / NOTIFICATION BANNER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- WORKER REAL-TIME PROGRESS OVERLAY BAR -->
+  <div id="progressPanel" class="hidden bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 w-full sm:w-auto">
+        <i class="fa-solid fa-circle-notch fa-spin text-peya text-lg"></i>
+        <div class="flex-1">
+          <div class="flex items-center gap-2">
+            <span id="progressStage" class="text-xs font-bold uppercase tracking-wider text-rose-300">Procesando en Web Worker...</span>
+            <span id="progressSpeed" class="text-[11px] bg-slate-800 px-2 py-0.5 rounded-md text-slate-300 font-mono">0 prod/seg</span>
+          </div>
+          <p id="progressDetail" class="text-xs text-slate-300 mt-0.5">Indexando mapas hash O(1) y códigos farmacéuticos...</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 w-full sm:w-80">
+        <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+          <div id="progressBarFill" class="h-full bg-peya transition-all duration-150" style="width: 0%"></div>
+        </div>
+        <span id="progressPercent" class="text-xs font-bold font-mono w-10 text-right">0%</span>
+        <button id="btnCancelWorker" class="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-semibold border border-rose-500/40 transition">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col gap-5">
+
+    <!-- KPI SUMMARY CARDS -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+          <span>Catálogo PedidosYa</span>
+          <i class="fa-solid fa-bag-shopping text-peya"></i>
+        </div>
+        <div id="kpiPeyaCount" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+        <div id="kpiPeyaNoSku" class="text-[11px] text-amber-700 font-medium mt-0.5">0 sin SKU asignado</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+          <span>Catálogo Partner</span>
+          <i class="fa-solid fa-prescription-bottle-medical text-indigo-600"></i>
+        </div>
+        <div id="kpiPartnerCount" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+        <div id="kpiPartnerActive" class="text-[11px] text-slate-500 mt-0.5">0 productos activos</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 border border-emerald-200 shadow-sm">
+        <div class="flex items-center justify-between text-emerald-700 text-xs font-semibold">
+          <span>Matches Totales</span>
+          <i class="fa-solid fa-circle-check text-emerald-600"></i>
+        </div>
+        <div id="kpiMatchedTotal" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div>
+        <div id="kpiMatchRate" class="text-[11px] text-emerald-600 font-medium mt-0.5">0% cobertura</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 border border-sky-200 shadow-sm">
+        <div class="flex items-center justify-between text-sky-700 text-xs font-semibold">
+          <span>Sin SKU → Barcode/ATC</span>
+          <i class="fa-solid fa-barcode text-sky-600"></i>
+        </div>
+        <div id="kpiNoSkuResolved" class="text-2xl font-extrabold text-sky-700 mt-1">0</div>
+        <div class="text-[11px] text-sky-600 font-medium mt-0.5">Resueltos sin tener SKU</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 border border-amber-200 shadow-sm">
+        <div class="flex items-center justify-between text-amber-800 text-xs font-semibold">
+          <span>Alertas Dosis / Unidad</span>
+          <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+        </div>
+        <div id="kpiAlertsCount" class="text-2xl font-extrabold text-amber-700 mt-1">0</div>
+        <div class="text-[11px] text-amber-600 font-medium mt-0.5">Revisar mg/ml o Caja vs Det.</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 border border-rose-200 shadow-sm">
+        <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
+          <span>Duplicados a Depurar</span>
+          <i class="fa-solid fa-clone text-peya"></i>
+        </div>
+        <div id="kpiDuplicatesCount" class="text-2xl font-extrabold text-peya mt-1">0</div>
+        <div id="kpiCriticalDups" class="text-[11px] text-rose-600 font-semibold mt-0.5">0 críticos (2+ activos)</div>
+      </div>
+    </section>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button data-tab="tab-upload" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-peya text-white shadow-sm">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <span>1. Carga y Configuración</span>
+        </button>
+        <button data-tab="tab-matching" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-code-compare"></i>
+          <span>2. Cruce PedidosYa vs Partner</span>
+          <span id="badgeTabMatching" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+        <button data-tab="tab-duplicates" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-layer-group"></i>
+          <span>3. Duplicados a Depurar</span>
+          <span id="badgeTabDuplicates" class="px-1.5 py-0.5 text-[11px] rounded-full bg-rose-100 text-peya font-bold">0</span>
+        </button>
+        <button data-tab="tab-dictionary" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-book-medical"></i>
+          <span>4. Diccionario Código Farmacéutico / ATC</span>
+          <span id="badgeTabDict" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+      </div>
+
+      <!-- Run Process Button Always Accessible -->
+      <button id="btnRunEngineHeader" disabled class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none text-white transition flex items-center gap-2 shadow-sm">
+        <i class="fa-solid fa-play text-peya"></i>
+        <span>Ejecutar Conciliación</span>
+      </button>
+    </nav>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 1: CARGA Y CONFIGURACIÓN -->
+    <!-- ======================================================================= -->
+    <section id="tab-upload" class="tab-panel flex flex-col gap-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- CARD ARCHIVO 1: PEDIDOSYA -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-peya-light text-peya flex items-center justify-center font-bold text-lg border border-peya-border">
+                1
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Catálogo Disponible en PedidosYa</h2>
+                <p class="text-xs text-slate-500">Tabla KVI / PIM (.csv, .xlsx, .xls) · Maneja productos sin SKU o con prefijos XX / CAMBIO</p>
+              </div>
+            </div>
+            <span id="statusFile1" class="badge-pill bg-slate-100 text-slate-600">Pendiente</span>
+          </div>
+
+          <!-- Dropzone 1 -->
+          <label id="dropzone1" class="border-2 border-dashed border-slate-300 hover:border-peya rounded-2xl p-6 text-center cursor-pointer transition bg-slate-50/70 flex flex-col items-center justify-center gap-2">
+            <input type="file" id="fileInput1" accept=".csv,.xlsx,.xls" class="hidden" />
+            <div class="w-12 h-12 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center text-peya text-xl">
+              <i class="fa-solid fa-file-arrow-up"></i>
+            </div>
+            <div class="text-sm font-semibold text-slate-800" id="file1NameLabel">Arrastra tu archivo de PedidosYa o haz clic para explorar</div>
+            <p class="text-xs text-slate-500">Columnas típicas: <code class="bg-slate-200/70 px-1 rounded">product name</code>, <code class="bg-slate-200/70 px-1 rounded">sku</code>, <code class="bg-slate-200/70 px-1 rounded">barcode</code>, <code class="bg-slate-200/70 px-1 rounded">categoria</code>, <code class="bg-slate-200/70 px-1 rounded">kvi_pim</code></p>
+          </label>
+
+          <!-- Sheet selector if Excel has multiple sheets -->
+          <div id="sheetSelectorWrap1" class="hidden flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            <span class="font-semibold text-slate-700"><i class="fa-solid fa-table mr-1 text-emerald-600"></i>Hoja Excel:</span>
+            <select id="sheetSelect1" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:border-peya"></select>
+          </div>
+
+          <!-- Column Mapping Accordion 1 -->
+          <details id="mappingPanel1" class="group bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+            <summary class="px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between select-none hover:bg-slate-100">
+              <span><i class="fa-solid fa-sliders mr-1.5 text-peya"></i>Mapeo Inteligente de Columnas (PedidosYa)</span>
+              <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition"></i>
+            </summary>
+            <div class="p-4 pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nombre del Producto *</label>
+                <select id="map1_name" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">SKU (puede tener vacíos / XX)</label>
+                <select id="map1_sku" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Código de Barras (EAN / GTIN)</label>
+                <select id="map1_barcode" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Código Farmacéutico / ATC (Opcional)</label>
+                <select id="map1_pharma" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Categoría / KVI</label>
+                <select id="map1_category" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Estado / Activo (Opcional)</label>
+                <select id="map1_active" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- CARD ARCHIVO 2: PARTNER / FARMACIA -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-lg border border-indigo-200">
+                2
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Catálogo Completo del Partner / Farmacia</h2>
+                <p class="text-xs text-slate-500">Soporta archivos masivos (16,000 a 200,000+ filas en .xlsx, .xls o .csv)</p>
+              </div>
+            </div>
+            <span id="statusFile2" class="badge-pill bg-slate-100 text-slate-600">Pendiente</span>
+          </div>
+
+          <!-- Dropzone 2 -->
+          <label id="dropzone2" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl p-6 text-center cursor-pointer transition bg-slate-50/70 flex flex-col items-center justify-center gap-2">
+            <input type="file" id="fileInput2" accept=".csv,.xlsx,.xls" class="hidden" />
+            <div class="w-12 h-12 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center text-indigo-600 text-xl">
+              <i class="fa-solid fa-hospital-user"></i>
+            </div>
+            <div class="text-sm font-semibold text-slate-800" id="file2NameLabel">Arrastra el catálogo de la Farmacia Partner o haz clic aquí</div>
+            <p class="text-xs text-slate-500">Columnas típicas: <code class="bg-slate-200/70 px-1 rounded">sku</code>, <code class="bg-slate-200/70 px-1 rounded">name</code>, <code class="bg-slate-200/70 px-1 rounded">price</code>, <code class="bg-slate-200/70 px-1 rounded">active</code>, <code class="bg-slate-200/70 px-1 rounded">barcode 1</code>, <code class="bg-slate-200/70 px-1 rounded">category 1</code></p>
+          </label>
+
+          <!-- Sheet selector 2 -->
+          <div id="sheetSelectorWrap2" class="hidden flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            <span class="font-semibold text-slate-700"><i class="fa-solid fa-table mr-1 text-emerald-600"></i>Hoja Excel:</span>
+            <select id="sheetSelect2" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:border-indigo-600"></select>
+          </div>
+
+          <!-- Column Mapping Accordion 2 -->
+          <details id="mappingPanel2" class="group bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+            <summary class="px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between select-none hover:bg-slate-100">
+              <span><i class="fa-solid fa-sliders mr-1.5 text-indigo-600"></i>Mapeo Inteligente de Columnas (Catálogo Partner)</span>
+              <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition"></i>
+            </summary>
+            <div class="p-4 pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nombre del Producto *</label>
+                <select id="map2_name" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">SKU Partner</label>
+                <select id="map2_sku" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Código de Barras (barcode 1)</label>
+                <select id="map2_barcode" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Precio (price)</label>
+                <select id="map2_price" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Estado Activo (active True/False)</label>
+                <select id="map2_active" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Categoría / Código Farmacéutico</label>
+                <select id="map2_category" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5"></select>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- PARÁMETROS DEL MOTOR DE CONCILIACIÓN -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div class="space-y-1 max-w-xl">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-microchip text-peya"></i>
+              <span>Reglas del Motor Farmacéutico & Jerarquía Anti-Duplicados</span>
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              1) <strong>Productos SIN SKU</strong>: Prioriza automáticamente <em>Código de Barras Normalizado (EAN/UPC/GTIN-14)</em> → <em>Código Farmacéutico ATC Exacto</em> → <em>Nombre + Validación Clínica de Dosis</em>.<br/>
+              2) <strong>Productos CON SKU</strong>: Cruza por <em>SKU Exacto</em> → <em>SKU Saneado (limpia XX / CAMBIO00...)</em> → <em>Fallback Barcode</em> → <em>Código Farmacéutico</em> → <em>Similitud IDF de Nombre</em>.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-5">
+            <!-- Similarity Slider -->
+            <div class="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200 min-w-[240px]">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+                <span>Umbral Match por Nombre:</span>
+                <span id="thresholdLabel" class="text-peya font-extrabold">60%</span>
+              </div>
+              <input id="thresholdSlider" type="range" min="40" max="95" value="60" step="5" class="w-full cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-400">
+                <span>40% (Amplio)</span>
+                <span>60% (Recomendado)</span>
+                <span>95% (Estricto)</span>
+              </div>
+            </div>
+
+            <!-- Strict Dose Check -->
+            <label class="flex items-center gap-2.5 bg-slate-50 px-4 py-3 rounded-xl border border-slate-200 cursor-pointer select-none">
+              <input id="chkStrictDose" type="checkbox" checked class="w-4 h-4 accent-peya rounded" />
+              <div class="text-xs">
+                <div class="font-bold text-slate-800">Penalizar Dosis Distinta</div>
+                <div class="text-[11px] text-slate-500">Alerta ej. 5mg vs 10mg</div>
+              </div>
+            </label>
+
+            <!-- Primary CTA -->
+            <button id="btnRunEngineMain" disabled class="px-6 py-3.5 rounded-xl text-sm font-extrabold bg-peya hover:bg-peya-dark disabled:opacity-40 disabled:pointer-events-none text-white transition flex items-center gap-2 shadow-md">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>Iniciar Cruce y Detección</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 2: CRUCE PEDIDOSYA VS PARTNER -->
+    <!-- ======================================================================= -->
+    <section id="tab-matching" class="tab-panel hidden flex-col gap-4">
+      <!-- Filter & Search Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input id="searchMatchInput" type="text" placeholder="Buscar por nombre PedidosYa, Partner, SKU, Código de Barras o Código Farmacéutico (ej. N02BE01, Gencloben, xx118752)..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-peya" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterMatchType" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-peya">
+            <option value="ALL">Todos los estados (0)</option>
+            <option value="NO_SKU_BARCODE">Sin SKU → Match por Código de Barras</option>
+            <option value="NO_SKU_OTHER">Sin SKU → Match Pharma-Code / Nombre</option>
+            <option value="SKU_EXACT">Match SKU Exacto</option>
+            <option value="SKU_CLEAN">Match SKU Saneado (Sin XX/CAMBIO)</option>
+            <option value="BARCODE_FALLBACK">Fallback Código de Barras</option>
+            <option value="PHARMA_CODE">Match Código Farmacéutico Exacto</option>
+            <option value="FUZZY_NAME">Match por Nombre (Fuzzy + Dosis)</option>
+            <option value="ALERTS">Con Alerta de Dosis o Unidad vs Caja</option>
+            <option value="UNMATCHED">Sin Coincidencia en Partner</option>
+          </select>
+
+          <select id="matchPageSize" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700">
+            <option value="50">50 filas / pág</option>
+            <option value="100">100 filas / pág</option>
+            <option value="250">250 filas / pág</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Virtualized / Paginated Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-3.5">Producto en PedidosYa</th>
+                <th class="py-3 px-3">SKU / Barcode PeYa</th>
+                <th class="py-3 px-3">Código Farmacéutico (ATC)</th>
+                <th class="py-3 px-3">Método & Score</th>
+                <th class="py-3 px-3.5">Match en Partner (Farmacia)</th>
+                <th class="py-3 px-3 text-right">Acciones / Top 3</th>
+              </tr>
+            </thead>
+            <tbody id="matchingTableBody" class="divide-y divide-slate-100 text-xs">
+              <tr>
+                <td colspan="6" class="py-12 text-center text-slate-400">
+                  Carga ambos catálogos o presiona <strong>"Cargar Ejemplo Real"</strong> arriba para visualizar la conciliación.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="matchPaginationInfo" class="text-slate-600 font-medium">Mostrando 0 de 0 registros</div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnMatchPrev" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-semibold hover:bg-slate-100 disabled:opacity-40">Anterior</button>
+            <span id="matchPageIndicator" class="px-3 py-1 font-bold text-slate-700">Pág. 1 / 1</span>
+            <button id="btnMatchNext" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-semibold hover:bg-slate-100 disabled:opacity-40">Siguiente</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 3: DUPLICADOS A DEPURAR -->
+    <!-- ======================================================================= -->
+    <section id="tab-duplicates" class="tab-panel hidden flex-col gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input id="searchDupInput" type="text" placeholder="Buscar grupo repetido por nombre, SKU maestro, código de barras o molécula..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-peya" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterDupSource" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+            <option value="ALL">Origen: PedidosYa + Partner</option>
+            <option value="PEYA">Solo Duplicados en PedidosYa</option>
+            <option value="PARTNER">Solo Duplicados en Partner</option>
+          </select>
+
+          <select id="filterDupSeverity" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+            <option value="ALL">Todas las prioridades</option>
+            <option value="CRITICAL_ACTIVE">CRÍTICO: 2+ Activos en App</option>
+            <option value="PRICE_ALERT">Alerta Precio Unidad vs Caja (&gt;3x)</option>
+            <option value="TEMP_SKU">SKU Temporal (XX / UNIT / CAMBIO)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Duplicates List Container -->
+      <div id="duplicatesContainer" class="flex flex-col gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-xs">
+          Ejecuta la conciliación para detectar productos repetidos en la App y seleccionar el SKU Maestro recomendado.
+        </div>
+      </div>
+
+      <!-- Duplicates Pagination -->
+      <div class="bg-white rounded-2xl px-4 py-3 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="dupPaginationInfo" class="text-slate-600 font-medium">Mostrando 0 grupos duplicados</div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnDupPrev" class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 font-semibold hover:bg-slate-100 disabled:opacity-40">Anterior</button>
+          <span id="dupPageIndicator" class="px-3 py-1 font-bold text-slate-700">Pág. 1 / 1</span>
+          <button id="btnDupNext" class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 font-semibold hover:bg-slate-100 disabled:opacity-40">Siguiente</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 4: DICCIONARIO CÓDIGO FARMACÉUTICO / ATC OMS -->
+    <!-- ======================================================================= -->
+    <section id="tab-dictionary" class="tab-panel hidden flex-col gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Add New Molecule / Brand Rule -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-3 h-fit">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-plus-circle text-peya"></i>
+            <span>Agregar Molécula o Marca al Diccionario</span>
+          </h3>
+          <p class="text-xs text-slate-500">
+            El motor genera el <strong>Pharma-Code</strong> uniendo: <code class="bg-slate-100 px-1 rounded">ATC/Raíz + Dosis + Forma + Presentación</code> (ej. <code class="bg-rose-50 text-peya px-1 rounded font-semibold">N02BE01-500MG-TAB-CAJA</code>).
+          </p>
+          <div class="space-y-2.5 text-xs mt-1">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Palabra Clave / Principio Activo / Marca Comercial *</label>
+              <input id="dictInputKeyword" type="text" placeholder="Ej: sinedol, gencloben, dexketoprofeno" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-peya" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Código ATC OMS o Código Farmacéutico Base *</label>
+              <input id="dictInputCode" type="text" placeholder="Ej: N02BE01 o D07AC01" class="w-full border border-slate-300 rounded-xl px-3 py-2 uppercase focus:outline-none focus:border-peya" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nombre Clínico Estándar / Grupo Terapéutico</label>
+              <input id="dictInputLabel" type="text" placeholder="Ej: Acetaminofén (Analgésico) / Clobetasol" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-peya" />
+            </div>
+            <button id="btnAddDictEntry" class="w-full py-2.5 rounded-xl bg-peya hover:bg-peya-dark text-white font-bold transition shadow-sm mt-1">
+              Guardar y Actualizar Diccionario
+            </button>
+          </div>
+        </div>
+
+        <!-- Dictionary Table -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Diccionario Clínico ATC OMS Integrado</h3>
+              <p class="text-xs text-slate-500">Reconoce automáticamente sinónimos comerciales y principios activos en Latinoamérica</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="searchDictInput" type="text" placeholder="Filtrar molécula o código ATC..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-peya" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 sticky top-0 border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold">
+                <tr>
+                  <th class="py-2.5 px-3">Código ATC / Base</th>
+                  <th class="py-2.5 px-3">Molécula / Marca Clave</th>
+                  <th class="py-2.5 px-3">Descripción Terapéutica</th>
+                  <th class="py-2.5 px-3 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="dictTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: CANDIDATOS TOP 3 & EDICIÓN DE CÓDIGO FARMACÉUTICO -->
+  <div id="candidateModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Inspección Clínica de Match & Top 3 Candidatos</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="btnCloseModal" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <!-- Editable Pharma Code -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-end gap-3">
+          <div class="flex-1">
+            <label class="block font-bold text-slate-700 mb-1">Código Farmacéutico Estandarizado (Editable para esta fila)</label>
+            <input id="modalPharmaCodeInput" type="text" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 font-mono font-bold text-slate-800 uppercase focus:outline-none focus:border-peya" />
+          </div>
+          <button id="btnSaveCustomPharmaCode" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold transition">
+            Guardar Código
+          </button>
+        </div>
+
+        <!-- Candidates List -->
+        <div>
+          <h4 class="font-bold text-slate-800 mb-2">Selecciona el Producto Equivalente en el Catálogo del Partner:</h4>
+          <div id="modalCandidatesList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION LOGIC & BACKGROUND WEB WORKER -->
+  <!-- ======================================================================= -->
+  <script>
+    /***************************************************************************
+     * 1. DICCIONARIO CLÍNICO ATC OMS (+70 MOLÉCULAS Y SINÓNIMOS COMERCIALES)
+     ***************************************************************************/
+    const DEFAULT_ATC_DICTIONARY = [
+      { keyword: 'acetaminofen', code: 'N02BE01', label: 'Acetaminofén / Paracetamol (Analgésico Antipirético)' },
+      { keyword: 'paracetamol', code: 'N02BE01', label: 'Paracetamol / Acetaminofén' },
+      { keyword: 'sinedol', code: 'N02BE01', label: 'Acetaminofén (Marca Sinedol)' },
+      { keyword: 'winasorb', code: 'N02BE01', label: 'Acetaminofén (Marca Winasorb)' },
+      { keyword: 'tylenol', code: 'N02BE01', label: 'Acetaminofén (Marca Tylenol)' },
+      { keyword: 'tempra', code: 'N02BE01', label: 'Acetaminofén (Marca Tempra)' },
+      { keyword: 'ibuprofeno', code: 'M01AE01', label: 'Ibuprofeno (AINE)' },
+      { keyword: 'ibuwin', code: 'M01AE01', label: 'Ibuprofeno (Marca Ibuwin)' },
+      { keyword: 'advil', code: 'M01AE01', label: 'Ibuprofeno (Marca Advil)' },
+      { keyword: 'motrin', code: 'M01AE01', label: 'Ibuprofeno (Marca Motrin)' },
+      { keyword: 'diclofenaco', code: 'M01AB05', label: 'Diclofenaco Sódico / Potásico' },
+      { keyword: 'diclofenac', code: 'M01AB05', label: 'Diclofenaco' },
+      { keyword: 'cataflam', code: 'M01AB05', label: 'Diclofenaco Potásico (Cataflam)' },
+      { keyword: 'voltaren', code: 'M01AB05', label: 'Diclofenaco (Voltaren)' },
+      { keyword: 'naproxeno', code: 'M01AE02', label: 'Naproxeno (AINE)' },
+      { keyword: 'apronax', code: 'M01AE02', label: 'Naproxeno Sódico (Apronax)' },
+      { keyword: 'ketoprofeno', code: 'M01AE03', label: 'Ketoprofeno (AINE)' },
+      { keyword: 'dexketoprofeno', code: 'M01AE17', label: 'Dexketoprofeno (Enantyum)' },
+      { keyword: 'meloxicam', code: 'M01AC06', label: 'Meloxicam (AINE)' },
+      { keyword: 'celecoxib', code: 'M01AH01', label: 'Celecoxib (Inhibidor COX-2)' },
+      { keyword: 'etoricoxib', code: 'M01AH05', label: 'Etoricoxib (Arcoxia)' },
+      { keyword: 'aspirina', code: 'N02BA01', label: 'Ácido Acetilsalicílico' },
+      { keyword: 'amoxicilina', code: 'J01CA04', label: 'Amoxicilina (Penicilina)' },
+      { keyword: 'amoxil', code: 'J01CA04', label: 'Amoxicilina' },
+      { keyword: 'azitromicina', code: 'J01FA10', label: 'Azitromicina (Macrólido)' },
+      { keyword: 'ciprofloxacina', code: 'J01MA02', label: 'Ciprofloxacina (Fluoroquinolona)' },
+      { keyword: 'levofloxacina', code: 'J01MA12', label: 'Levofloxacina (Fluoroquinolona)' },
+      { keyword: 'cefalexina', code: 'J01DB01', label: 'Cefalexina (Cefalosporina 1ra Gen)' },
+      { keyword: 'cefixima', code: 'J01DD08', label: 'Cefixima (Cefalosporina 3ra Gen)' },
+      { keyword: 'albendazol', code: 'P02CA03', label: 'Albendazol (Antiparasitario)' },
+      { keyword: 'metronidazol', code: 'P01AB01', label: 'Metronidazol (Antiparasitario / Antibacteriano)' },
+      { keyword: 'aciclovir', code: 'J05AB01', label: 'Aciclovir (Antiviral)' },
+      { keyword: 'fluconazol', code: 'J02AC01', label: 'Fluconazol (Antimicótico)' },
+      { keyword: 'omeprazol', code: 'A02BC01', label: 'Omeprazol (Inhibidor Bomba Protones)' },
+      { keyword: 'esomeprazol', code: 'A02BC05', label: 'Esomeprazol (Nexium)' },
+      { keyword: 'pantoprazol', code: 'A02BC02', label: 'Pantoprazol' },
+      { keyword: 'lansoprazol', code: 'A02BC03', label: 'Lansoprazol' },
+      { keyword: 'famotidina', code: 'A02BA03', label: 'Famotidina (Antagonista H2)' },
+      { keyword: 'loratadina', code: 'R06AX13', label: 'Loratadina (Antihistamínico)' },
+      { keyword: 'desloratadina', code: 'R06AX27', label: 'Desloratadina (Antihistamínico)' },
+      { keyword: 'defensol', code: 'R06AX27', label: 'Desloratadina / Antialérgico (Defensol)' },
+      { keyword: 'cetirizina', code: 'R06AE07', label: 'Cetirizina (Antihistamínico)' },
+      { keyword: 'levocetirizina', code: 'R06AE09', label: 'Levocetirizina (Antihistamínico)' },
+      { keyword: 'fexofenadina', code: 'R06AX26', label: 'Fexofenadina (Allegra)' },
+      { keyword: 'ambroxol', code: 'R05CB06', label: 'Ambroxol (Mucolítico)' },
+      { keyword: 'bromhexina', code: 'R05CB02', label: 'Bromhexina (Mucolítico)' },
+      { keyword: 'salbutamol', code: 'R03AC02', label: 'Salbutamol / Albuterol (Broncodilatador)' },
+      { keyword: 'montelukast', code: 'R03DC03', label: 'Montelukast (Antiasmático)' },
+      { keyword: 'prednisona', code: 'H02AB07', label: 'Prednisona (Corticoesteroide)' },
+      { keyword: 'dexametasona', code: 'H02AB02', label: 'Dexametasona (Corticoesteroide)' },
+      { keyword: 'betametasona', code: 'H02AB01', label: 'Betametasona (Corticoesteroide)' },
+      { keyword: 'clotrimazol', code: 'D01AC01', label: 'Clotrimazol (Antifúngico Tópico)' },
+      { keyword: 'gencloben', code: 'D07CC01', label: 'Betametasona + Clotrimazol + Gentamicina (Gencloben)' },
+      { keyword: 'triderm', code: 'D07CC01', label: 'Betametasona + Clotrimazol + Gentamicina' },
+      { keyword: 'fleet', code: 'A06AG01', label: 'Fosfato de Sodio Enema Laxante (Fleet)' },
+      { keyword: 'losartan', code: 'C09CA01', label: 'Losartán Potásico (ARA-II)' },
+      { keyword: 'valsartan', code: 'C09CA03', label: 'Valsartán (ARA-II)' },
+      { keyword: 'irbesartan', code: 'C09CA04', label: 'Irbesartán (ARA-II)' },
+      { keyword: 'candersartan', code: 'C09CA06', label: 'Candesartán (ARA-II)' },
+      { keyword: 'enalapril', code: 'C09AA02', label: 'Enalapril (IECA)' },
+      { keyword: 'lisinopril', code: 'C09AA03', label: 'Lisinopril (IECA)' },
+      { keyword: 'amlodipina', code: 'C08CA01', label: 'Amlodipina (Calcioantagonista)' },
+      { keyword: 'amlodipino', code: 'C08CA01', label: 'Amlodipino (Calcioantagonista)' },
+      { keyword: 'bisoprolol', code: 'C07AB07', label: 'Bisoprolol (Betabloqueante)' },
+      { keyword: 'carvedilol', code: 'C07AG02', label: 'Carvedilol (Betabloqueante)' },
+      { keyword: 'furosemida', code: 'C03CA01', label: 'Furosemida (Diurético de Asa)' },
+      { keyword: 'atorvastatina', code: 'C10AA05', label: 'Atorvastatina (Hipolipemiante)' },
+      { keyword: 'rosuvastatina', code: 'C10AA07', label: 'Rosuvastatina (Hipolipemiante)' },
+      { keyword: 'simvastatina', code: 'C10AA01', label: 'Simvastatina (Hipolipemiante)' },
+      { keyword: 'metformina', code: 'A10BA02', label: 'Metformina (Antidiabético Oral)' },
+      { keyword: 'sitagliptina', code: 'A10BH01', label: 'Sitagliptina (Inhibidor DPP-4)' },
+      { keyword: 'empagliflozina', code: 'A10BK03', label: 'Empagliflozina (Jardiance)' },
+      { keyword: 'levotiroxina', code: 'H03AA01', label: 'Levotiroxina Sódica (Eutirox)' },
+      { keyword: 'sildenafil', code: 'G04BE03', label: 'Sildenafil (Urología)' },
+      { keyword: 'tadalafil', code: 'G04BE08', label: 'Tadalafilo (Urología)' },
+      { keyword: 'escitalopram', code: 'N06AB10', label: 'Escitalopram (ISRS)' },
+      { keyword: 'lexapro', code: 'N06AB10', label: 'Escitalopram (Marca Lexapro)' },
+      { keyword: 'sertralina', code: 'N06AB06', label: 'Sertralina (ISRS)' },
+      { keyword: 'alprazolam', code: 'N05BA12', label: 'Alprazolam (Ansiolítico)' },
+      { keyword: 'clonazepam', code: 'N03AE01', label: 'Clonazepam (Antiepiléptico / Ansiolítico)' },
+      { keyword: 'pregabalina', code: 'N03AX16', label: 'Pregabalina (Neuropático)' },
+      { keyword: 'gabapentina', code: 'N03AX12', label: 'Gabapentina (Neuropático)' },
+      { keyword: 'complejo b', code: 'A11EA00', label: 'Complejo Vitamínico B' },
+      { keyword: 'vitamina c', code: 'A11GA01', label: 'Ácido Ascórbico / Vitamina C' },
+      { keyword: 'acido folico', code: 'B03BB01', label: 'Ácido Fólico (Vitamina B9)' }
+    ];
+
+    /***************************************************************************
+     * 2. ESTADO GLOBAL DE LA APLICACIÓN
+     ***************************************************************************/
+    const AppState = {
+      atcDictionary: [...DEFAULT_ATC_DICTIONARY],
+      // Raw parsed files
+      workbook1: null,
+      workbook2: null,
+      rawRows1: [],
+      rawRows2: [],
+      headers1: [],
+      headers2: [],
+      // Worker & Results
+      worker: null,
+      matchResults: [],       // Resultado de conciliación por cada fila de PedidosYa
+      filteredMatches: [],
+      duplicateGroups: [],    // Grupos de duplicados detectados (PedidosYa + Partner)
+      filteredDuplicates: [],
+      partnerLookupById: new Map(), // Para inspección rápida en UI
+      // Pagination
+      matchPage: 1,
+      matchPageSize: 50,
+      dupPage: 1,
+      dupPageSize: 25,
+      // Modal active item
+      activeModalRowIdx: null
+    };
+
+    /***************************************************************************
+     * 3. UTILIDADES UI: TOASTS Y TABS
+     ***************************************************************************/
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-700 text-white border-rose-600'
+      };
+      const icons = {
+        info: 'fa-circle-info',
+        success: 'fa-circle-check',
+        warning: 'fa-triangle-exclamation',
+        error: 'fa-circle-xmark'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span class="flex-1">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 4000);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.add('hidden');
+        p.classList.remove('flex');
+      });
+      const target = document.getElementById(tabId);
+      if (target) {
+        target.classList.remove('hidden');
+        target.classList.add('flex');
+      }
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-peya text-white shadow-sm';
+        } else {
+          btn.className = 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+        }
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    /***************************************************************************
+     * 4. CÓDIGO DEL WEB WORKER EN SEGUNDO PLANO (BLOB O(1) + ÍNDICE INVERTIDO IDF)
+     ***************************************************************************/
+    const WORKER_SOURCE = `
+      // Tokens genéricos farmacéuticos que NUNCA deben hacer match por sí solos
+      const GENERIC_PHARMA_STOPWORDS = new Set([
+        'de','la','el','en','con','para','por','al','del','los','las','un','una',
+        'tableta','tabletas','tab','tabs','comprimido','comprimidos','capleta','capletas',
+        'capsula','capsulas','cap','caps','jarabe','suspension','solucion','oral','gotas',
+        'crema','unguento','gel','pomada','topico','topica','tubo','frasco','caja','cajas',
+        'sobre','sobres','supositorio','supositorios','ampolla','ampollas','inyectable',
+        'enema','ovulo','ovulos','unidad','unidades','venta','detalle','und','uds',
+        'original','adulto','adultos','pediatrico','infantil','sabor','plus','forte',
+        'masticable','masticables','recubierta','recubiertas','blanda','blandas','liberacion',
+        'prolongada','polvo','granulado','barra','locion','spray','aerosol'
+      ]);
+
+      function stripAccents(s) {
+        return String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+      }
+
+      // Normaliza códigos de barra: maneja notación científica, decimales .0, GTIN-14 y ceros a la izquierda
+      function normalizeBarcode(raw) {
+        if (raw === null || raw === undefined) return '';
+        let s = String(raw).trim();
+        if (!s || s.toLowerCase() === 'nan' || s.toLowerCase() === 'null' || s.toLowerCase() === 'none') return '';
+        // Si viene en notación científica ej. 7.46012E+12
+        if (/^[0-9]+(\\.[0-9]+)?e\\+[0-9]+$/i.test(s)) {
+          const num = Number(s);
+          if (!isNaN(num)) s = num.toFixed(0);
+        }
+        // Quitar .0 final típico de Excel
+        s = s.replace(/\\.0+$/, '');
+        // Extraer solo dígitos
+        let digits = s.replace(/[^0-9]/g, '');
+        if (digits.length < 6) return '';
+        // Si es GTIN-14 (14 dígitos empezando con dígito de empaque 1-9 o 0), guardar forma canónica sin ceros iniciales
+        if (digits.length === 14 && digits[0] !== '0') {
+          // También permitimos comparar los 13 dígitos base quitando indicador logístico si aplica
+          digits = digits.slice(1);
+        }
+        const stripped = digits.replace(/^0+/, '');
+        return stripped.length >= 6 ? stripped : '';
+      }
+
+      // Limpia SKU exacto y SKU saneado (quita XX, CAMBIO00..., CAJA..., UNIT...)
+      function parseSkuForms(raw) {
+        if (raw === null || raw === undefined) return { rawSku: '', exactSku: '', cleanSku: '', isTemp: false };
+        let s = String(raw).trim();
+        if (!s || /^(nan|null|none|n\\/a|-|0)$/i.test(s)) {
+          return { rawSku: '', exactSku: '', cleanSku: '', isTemp: false };
+        }
+        s = s.replace(/\\.0+$/, '');
+        const upper = s.toUpperCase();
+        const isTemp = /(^XX|XX$|^CAMBIO|^CAJA|UNIT|TEMP|DUP)/i.test(upper);
+        let clean = upper
+          .replace(/^CAMBIO0*/i, '')
+          .replace(/^CAJA0*/i, '')
+          .replace(/^UNIT0*/i, '')
+          .replace(/^XX+/i, '')
+          .replace(/XX+$/i, '')
+          .replace(/[^A-Z0-9]/g, '')
+          .replace(/^0+/, '');
+        return {
+          rawSku: s,
+          exactSku: upper,
+          cleanSku: clean || upper,
+          isTemp
+        };
+      }
+
+      // Extrae concentraciones / dosis estandarizadas (ej. 500MG, 133ML, 30G, 5%, 0.5MG)
+      function extractDoses(normText) {
+        const regex = /\\b(\\d+(?:[.,]\\d+)?)\\s*(mg|mcg|ug|g|gr|gramos|ml|cc|ui|iu|%|meq)(?:\\s*\\/\\s*(\\d+(?:[.,]\\d+)?)\\s*(ml|g|mg))?\\b/gi;
+        const doses = [];
+        let m;
+        while ((m = regex.exec(normText)) !== null) {
+          let val = m[1].replace(',', '.').replace(/^0+(\\d)/, '$1');
+          let unit = m[2].toUpperCase();
+          if (unit === 'GR' || unit === 'GRAMOS') unit = 'G';
+          if (unit === 'CC') unit = 'ML';
+          if (unit === 'UG') unit = 'MCG';
+          if (unit === 'IU') unit = 'UI';
+          let token = val + unit;
+          if (m[3] && m[4]) {
+            let v2 = m[3].replace(',', '.');
+            let u2 = m[4].toUpperCase();
+            token += '/' + v2 + u2;
+          }
+          if (!doses.includes(token)) doses.push(token);
+        }
+        doses.sort();
+        return doses;
+      }
+
+      // Detecta Forma Farmacéutica estandarizada
+      function extractDosageForm(normText) {
+        if (/\\b(supositorio|supositorios|sup)\\b/.test(normText)) return 'SUP';
+        if (/\\b(enema|laxante enema)\\b/.test(normText)) return 'ENM';
+        if (/\\b(ovulo|ovulos)\\b/.test(normText)) return 'OVU';
+        if (/\\b(ampolla|ampollas|inyectable|iny|vial|jeringa)\\b/.test(normText)) return 'INY';
+        if (/\\b(crema|unguento|pomada|gel|topico|topica|locion)\\b/.test(normText)) return 'CRM';
+        if (/\\b(gotas|oftalmica|oftalmico|otica)\\b/.test(normText)) return 'GOT';
+        if (/\\b(jarabe|suspension|solucion oral|elixir)\\b/.test(normText)) return 'JBE';
+        if (/\\b(sobre|sobres|polvo|granulado|te\\b|infusion)\\b/.test(normText)) return 'SOB';
+        if (/\\b(capsula|capsulas|cap|caps|softgel)\\b/.test(normText)) return 'CAP';
+        if (/\\b(tableta|tabletas|tab|comprimido|comprimidos|capleta|capletas|gragea)\\b/.test(normText)) return 'TAB';
+        return 'GEN';
+      }
+
+      // Detecta si es Venta al Detalle (1 unidad) o Caja / Empaque Múltiple
+      function extractPresentation(normText) {
+        const isUnit = /\\b(venta al detalle|al detalle|por unidad|\\bunidad\\b|\\bund\\b|\\bc\\/u\\b|1 tableta|1 capsula|1 sobre)\\b/.test(normText);
+        if (isUnit) return { code: 'DET-1U', isDetail: true };
+        const boxMatch = normText.match(/\\b(?:caja|frasco|fco|paquete|blister|x|con|de)\\s*(\\d{1,3})\\s*(?:und|unidades|tab|tabletas|cap|capsulas|comp|comprimidos|sobres|ampollas)\\b/);
+        if (boxMatch && parseInt(boxMatch[1], 10) > 1) {
+          return { code: 'CAJA-' + boxMatch[1] + 'U', isDetail: false, count: parseInt(boxMatch[1], 10) };
+        }
+        if (/\\bcaja\\b/.test(normText)) {
+          return { code: 'CAJA', isDetail: false };
+        }
+        return { code: 'STD', isDetail: false };
+      }
+
+      // Genera Código Farmacéutico Estandarizado + Tokens significativos
+      function buildPharmaProfile(rawName, existingPharmaCol, atcMap, multiWordAtc) {
+        const cleanLower = stripAccents(rawName).toLowerCase()
+          .replace(/[^a-z0-9%.\\/\\s-]/g, ' ')
+          .replace(/\\s+/g, ' ')
+          .trim();
+
+        const doses = extractDoses(cleanLower);
+        const form = extractDosageForm(cleanLower);
+        const pres = extractPresentation(cleanLower);
+
+        // Tokenización limpia
+        const rawTokens = cleanLower.split(/[\\s\\/-]+/).filter(t => t.length >= 2);
+        const coreTokens = [];
+        for (let i = 0; i < rawTokens.length; i++) {
+          const t = rawTokens[i];
+          if (GENERIC_PHARMA_STOPWORDS.has(t)) continue;
+          if (/^\\d+([.,]\\d+)?(mg|mcg|g|gr|ml|cc|ui|%)?$/.test(t)) continue;
+          coreTokens.push(t);
+        }
+
+        // Búsqueda de Código ATC en diccionario
+        let baseAtc = '';
+        if (existingPharmaCol && String(existingPharmaCol).trim().length >= 4 && !/^(nan|null|none)$/i.test(String(existingPharmaCol).trim())) {
+          baseAtc = String(existingPharmaCol).trim().toUpperCase();
+        } else {
+          for (let mw of multiWordAtc) {
+            if (cleanLower.includes(mw.keyword)) {
+              baseAtc = mw.code;
+              break;
+            }
+          }
+          if (!baseAtc) {
+            for (let t of coreTokens) {
+              if (atcMap.has(t)) {
+                baseAtc = atcMap.get(t);
+                break;
+              }
+            }
+          }
+        }
+
+        if (!baseAtc) {
+          // Raíz comercial normalizada con los primeros tokens distintivos
+          const brandRoot = coreTokens.slice(0, 2).join('').toUpperCase().slice(0, 10) || 'SINRAIZ';
+          baseAtc = 'PHM:' + brandRoot;
+        }
+
+        const dosePart = doses.length > 0 ? doses.join('+') : 'SD';
+        // Código Farmacéutico Clínico Base (sin presentación para cruce flexible) y Completo
+        const pharmaCore = baseAtc + '-' + dosePart + '-' + form;
+        const pharmaFull = pharmaCore + '-' + pres.code;
+
+        // Nombre normalizado canónico para deduplicación exacta
+        const canonicalName = (coreTokens.slice().sort().join(' ') + ' ' + dosePart + ' ' + form + (pres.isDetail ? ' DET' : '')).trim();
+
+        return {
+          cleanLower,
+          doses,
+          doseStr: dosePart,
+          form,
+          pres,
+          coreTokens,
+          baseAtc,
+          pharmaCore,
+          pharmaFull,
+          canonicalName
+        };
+      }
+
+      function parseActiveFlag(val) {
+        if (val === undefined || val === null || val === '') return true;
+        const s = String(val).trim().toLowerCase();
+        if (s === 'false' || s === '0' || s === 'inactivo' || s === 'inactive' || s === 'no') return false;
+        return true;
+      }
+
+      function parsePriceVal(val) {
+        if (val === undefined || val === null || val === '') return 0;
+        const cleaned = String(val).replace(/[^0-9.,-]/g, '').replace(',', '.');
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      }
+
+      self.onmessage = function(e) {
+        const {
+          peyaRows,
+          partnerRows,
+          map1,
+          map2,
+          atcDictionary,
+          threshold,
+          strictDose
+        } = e.data;
+
+        const startTime = performance.now();
+
+        // Preparar diccionario ATC en Map O(1)
+        const atcMap = new Map();
+        const multiWordAtc = [];
+        for (const entry of atcDictionary) {
+          const kw = stripAccents(entry.keyword).toLowerCase().trim();
+          const code = String(entry.code).trim().toUpperCase();
+          if (!kw || !code) continue;
+          if (kw.includes(' ')) {
+            multiWordAtc.push({ keyword: kw, code });
+          } else {
+            atcMap.set(kw, code);
+          }
+        }
+
+        const totalWork = peyaRows.length + partnerRows.length;
+        let processedCount = 0;
+
+        function reportProgress(stage, detail, pct) {
+          const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
+          const speed = Math.round(processedCount / elapsedSec);
+          self.postMessage({
+            type: 'PROGRESS',
+            stage,
+            detail,
+            percent: Math.min(99, Math.round(pct)),
+            speed
+          });
+        }
+
+        // =====================================================================
+        // ETAPA 1: INDEXAR CATÁLOGO DEL PARTNER EN ESTRUCTURAS HASH O(1) + IDF
+        // =====================================================================
+        reportProgress('Indexando Partner', 'Construyendo índices Hash O(1) e Índice Invertido IDF...', 5);
+
+        const partnerItems = new Array(partnerRows.length);
+        const idxExactSku = new Map();
+        const idxCleanSku = new Map();
+        const idxBarcode = new Map();
+        const idxPharmaCore = new Map();
+        const invertedTokenIndex = new Map(); // token -> array de índices partner
+
+        for (let i = 0; i < partnerRows.length; i++) {
+          const r = partnerRows[i];
+          const name = String(r[map2.name] ?? '').trim();
+          const skuInfo = parseSkuForms(r[map2.sku]);
+          const barcodeNorm = normalizeBarcode(r[map2.barcode]);
+          const price = parsePriceVal(r[map2.price]);
+          const active = parseActiveFlag(r[map2.active]);
+          const category = String(r[map2.category] ?? '').trim();
+
+          const profile = buildPharmaProfile(name, '', atcMap, multiWordAtc);
+
+          const item = {
+            id: i,
+            name,
+            rawSku: skuInfo.rawSku,
+            exactSku: skuInfo.exactSku,
+            cleanSku: skuInfo.cleanSku,
+            isTempSku: skuInfo.isTemp,
+            rawBarcode: String(r[map2.barcode] ?? '').trim(),
+            barcodeNorm,
+            price,
+            active,
+            category,
+            pharmaCore: profile.pharmaCore,
+            pharmaFull: profile.pharmaFull,
+            baseAtc: profile.baseAtc,
+            doses: profile.doses,
+            doseStr: profile.doseStr,
+            form: profile.form,
+            isDetail: profile.pres.isDetail,
+            coreTokens: profile.coreTokens,
+            canonicalName: profile.canonicalName
+          };
+          partnerItems[i] = item;
+
+          // Poblar mapas Hash O(1) (priorizando activos al inicio del bucket)
+          if (item.exactSku) {
+            if (!idxExactSku.has(item.exactSku)) idxExactSku.set(item.exactSku, []);
+            idxExactSku.get(item.exactSku).push(i);
+          }
+          if (item.cleanSku) {
+            if (!idxCleanSku.has(item.cleanSku)) idxCleanSku.set(item.cleanSku, []);
+            idxCleanSku.get(item.cleanSku).push(i);
+          }
+          if (item.barcodeNorm) {
+            if (!idxBarcode.has(item.barcodeNorm)) idxBarcode.set(item.barcodeNorm, []);
+            idxBarcode.get(item.barcodeNorm).push(i);
+          }
+          if (item.pharmaCore && !item.baseAtc.endsWith('SINRAIZ')) {
+            if (!idxPharmaCore.has(item.pharmaCore)) idxPharmaCore.set(item.pharmaCore, []);
+            idxPharmaCore.get(item.pharmaCore).push(i);
+          }
+
+          // Poblar Índice Invertido para tokens únicos
+          const uniqueTokens = new Set(item.coreTokens);
+          // También indexar el código ATC si pertenece al diccionario clínico para cruzar marcas equivalentes
+          if (!item.baseAtc.startsWith('PHM:')) {
+            uniqueTokens.add('__atc_' + item.baseAtc);
+          }
+          for (const tk of uniqueTokens) {
+            let posting = invertedTokenIndex.get(tk);
+            if (!posting) {
+              posting = [];
+              invertedTokenIndex.set(tk, posting);
+            }
+            posting.push(i);
+          }
+
+          processedCount++;
+          if (i % 4000 === 0 && i > 0) {
+            reportProgress('Indexando Partner', \`Indexados \${i.toLocaleString()} de \${partnerRows.length.toLocaleString()} productos del Partner...\`, 5 + (i / totalWork) * 45);
+          }
+        }
+
+        // Pre-calcular pesos IDF de cada token en el catálogo del Partner
+        const N_PARTNER = Math.max(1, partnerItems.length);
+        const tokenIdf = new Map();
+        for (const [tk, posting] of invertedTokenIndex.entries()) {
+          const df = posting.length;
+          // Peso IDF suavizado: tokens raros (marcas/moléculas específicas) pesan mucho más
+          const idf = Math.log(1 + (N_PARTNER / (1 + df))) + 1.0;
+          tokenIdf.set(tk, idf);
+        }
+
+        // Función auxiliar para elegir el mejor item de un bucket O(1) (prioriza activo y sin XX)
+        function pickBestFromBucket(bucket) {
+          if (!bucket || bucket.length === 0) return null;
+          let best = partnerItems[bucket[0]];
+          let bestRank = (best.active ? 4 : 0) + (!best.isTempSku ? 2 : 0) + (best.barcodeNorm ? 1 : 0);
+          for (let k = 1; k < bucket.length; k++) {
+            const cand = partnerItems[bucket[k]];
+            const rank = (cand.active ? 4 : 0) + (!cand.isTempSku ? 2 : 0) + (cand.barcodeNorm ? 1 : 0);
+            if (rank > bestRank) {
+              best = cand;
+              bestRank = rank;
+            }
+          }
+          return best;
+        }
+
+        // Evaluador clínico de alertas entre producto PeYa y candidato Partner
+        function evaluateClinicalAlerts(peyaItem, cand) {
+          let doseMismatch = false;
+          let unitBoxMismatch = false;
+
+          if (peyaItem.doses.length > 0 && cand.doses.length > 0) {
+            if (peyaItem.doseStr !== cand.doseStr) {
+              doseMismatch = true;
+            }
+          }
+          if (peyaItem.isDetail !== cand.isDetail) {
+            unitBoxMismatch = true;
+          }
+          return { doseMismatch, unitBoxMismatch };
+        }
+
+        // Buscador Top-3 candidatos usando Índice Invertido con peso IDF (evita O(N*M))
+        function findTopFuzzyCandidates(peyaItem) {
+          const queryTokens = [...new Set(peyaItem.coreTokens)];
+          if (!peyaItem.baseAtc.startsWith('PHM:')) {
+            queryTokens.push('__atc_' + peyaItem.baseAtc);
+          }
+          if (queryTokens.length === 0) return [];
+
+          let totalQueryWeight = 0;
+          const candidateScores = new Map(); // partnerIdx -> sharedWeight
+
+          for (const tk of queryTokens) {
+            const w = tokenIdf.get(tk) || 2.5;
+            totalQueryWeight += w;
+            const posting = invertedTokenIndex.get(tk);
+            if (!posting) continue;
+            // Si un token aparece en demasiados miles de productos (>15% del catálogo), limitar impacto
+            if (posting.length > Math.max(800, N_PARTNER * 0.2)) continue;
+            for (let pIdx = 0; pIdx < posting.length; pIdx++) {
+              const id = posting[pIdx];
+              candidateScores.set(id, (candidateScores.get(id) || 0) + w);
+            }
+          }
+
+          if (candidateScores.size === 0 || totalQueryWeight === 0) return [];
+
+          const scoredList = [];
+          for (const [id, sharedW] of candidateScores.entries()) {
+            const cand = partnerItems[id];
+            // Calcular peso propio del candidato para Dice/Cosine ponderado
+            let candWeight = 0;
+            const candSet = new Set(cand.coreTokens);
+            if (!cand.baseAtc.startsWith('PHM:')) candSet.add('__atc_' + cand.baseAtc);
+            for (const ctk of candSet) {
+              candWeight += (tokenIdf.get(ctk) || 2.5);
+            }
+
+            // Coeficiente Dice ponderado por IDF
+            let sim = (2 * sharedW) / (totalQueryWeight + candWeight);
+
+            // Bonus si comparten misma molécula ATC de diccionario
+            if (!peyaItem.baseAtc.startsWith('PHM:') && peyaItem.baseAtc === cand.baseAtc) {
+              sim = Math.min(0.99, sim + 0.14);
+            }
+
+            // Bonus si coinciden exactamente en dosis
+            if (peyaItem.doses.length > 0 && peyaItem.doseStr === cand.doseStr) {
+              sim = Math.min(0.99, sim + 0.08);
+            }
+
+            // Penalización fuerte si difieren en dosis (ej. 5mg vs 10mg)
+            const alerts = evaluateClinicalAlerts(peyaItem, cand);
+            if (alerts.doseMismatch && strictDose) {
+              sim = sim * 0.58;
+            }
+            // Penalización moderada si uno es Unidad al detalle y el otro Caja
+            if (alerts.unitBoxMismatch) {
+              sim = sim * 0.85;
+            }
+            // Penalización si la forma farmacéutica es incompatible (ej. Crema vs Tableta)
+            if (peyaItem.form !== 'GEN' && cand.form !== 'GEN' && peyaItem.form !== cand.form) {
+              sim = sim * 0.78;
+            }
+
+            const pct = Math.round(Math.min(99, Math.max(0, sim * 100)));
+            if (pct >= 25) {
+              scoredList.push({
+                partnerId: id,
+                score: pct,
+                doseMismatch: alerts.doseMismatch,
+                unitBoxMismatch: alerts.unitBoxMismatch
+              });
+            }
+          }
+
+          scoredList.sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            const pa = partnerItems[a.partnerId];
+            const pb = partnerItems[b.partnerId];
+            return (pb.active ? 1 : 0) - (pa.active ? 1 : 0);
+          });
+
+          return scoredList.slice(0, 3);
+        }
+
+        // =====================================================================
+        // ETAPA 2: CONCILIAR CADA PRODUCTO DE PEDIDOSYA SEGÚN JERARQUÍA
+        // =====================================================================
+        reportProgress('Conciliando Catálogos', 'Ejecutando cruce jerárquico SKU / Barcode Sin SKU / Pharma-Code / Fuzzy...', 52);
+
+        const matchResults = new Array(peyaRows.length);
+        const peyaParsedForDedup = new Array(peyaRows.length);
+
+        for (let i = 0; i < peyaRows.length; i++) {
+          const r = peyaRows[i];
+          const name = String(r[map1.name] ?? '').trim();
+          const skuInfo = parseSkuForms(r[map1.sku]);
+          const barcodeNorm = normalizeBarcode(r[map1.barcode]);
+          const customPharma = map1.pharma ? r[map1.pharma] : '';
+          const category = map1.category ? String(r[map1.category] ?? '').trim() : '';
+          const active = map1.active ? parseActiveFlag(r[map1.active]) : true;
+
+          const profile = buildPharmaProfile(name, customPharma, atcMap, multiWordAtc);
+          const hasSku = Boolean(skuInfo.exactSku);
+
+          const peyaItem = {
+            idx: i,
+            name,
+            rawSku: skuInfo.rawSku,
+            exactSku: skuInfo.exactSku,
+            cleanSku: skuInfo.cleanSku,
+            isTempSku: skuInfo.isTemp,
+            hasSku,
+            rawBarcode: String(r[map1.barcode] ?? '').trim(),
+            barcodeNorm,
+            category,
+            active,
+            baseAtc: profile.baseAtc,
+            pharmaCore: profile.pharmaCore,
+            pharmaFull: profile.pharmaFull,
+            doses: profile.doses,
+            doseStr: profile.doseStr,
+            form: profile.form,
+            isDetail: profile.pres.isDetail,
+            coreTokens: profile.coreTokens,
+            canonicalName: profile.canonicalName
+          };
+
+          peyaParsedForDedup[i] = peyaItem;
+
+          let matchedPartner = null;
+          let matchMethod = 'UNMATCHED';
+          let matchLabel = 'Sin Coincidencia';
+          let matchScore = 0;
+          const topCandidates = findTopFuzzyCandidates(peyaItem);
+
+          if (!hasSku) {
+            // REGLA ESPECIAL: PRODUCTOS SIN SKU -> PRIORIDAD 1: CÓDIGO DE BARRAS
+            if (barcodeNorm && idxBarcode.has(barcodeNorm)) {
+              matchedPartner = pickBestFromBucket(idxBarcode.get(barcodeNorm));
+              matchMethod = 'NO_SKU_BARCODE';
+              matchLabel = 'Match Código de Barras - Sin SKU';
+              matchScore = 100;
+            } else if (!peyaItem.baseAtc.endsWith('SINRAIZ') && idxPharmaCore.has(peyaItem.pharmaCore)) {
+              matchedPartner = pickBestFromBucket(idxPharmaCore.get(peyaItem.pharmaCore));
+              matchMethod = 'NO_SKU_PHARMA';
+              matchLabel = 'Sin SKU → Código Farmacéutico';
+              matchScore = 95;
+            } else if (topCandidates.length > 0 && topCandidates[0].score >= threshold) {
+              matchedPartner = partnerItems[topCandidates[0].partnerId];
+              matchMethod = 'NO_SKU_NAME';
+              matchLabel = 'Sin SKU → Nombre + Dosis';
+              matchScore = topCandidates[0].score;
+            }
+          } else {
+            // REGLA PARA PRODUCTOS CON SKU
+            if (idxExactSku.has(skuInfo.exactSku)) {
+              matchedPartner = pickBestFromBucket(idxExactSku.get(skuInfo.exactSku));
+              matchMethod = 'SKU_EXACT';
+              matchLabel = 'Match SKU Exacto';
+              matchScore = 100;
+            } else if (skuInfo.cleanSku && idxCleanSku.has(skuInfo.cleanSku)) {
+              matchedPartner = pickBestFromBucket(idxCleanSku.get(skuInfo.cleanSku));
+              matchMethod = 'SKU_CLEAN';
+              matchLabel = 'Match SKU Saneado (Sin XX)';
+              matchScore = 98;
+            } else if (barcodeNorm && idxBarcode.has(barcodeNorm)) {
+              matchedPartner = pickBestFromBucket(idxBarcode.get(barcodeNorm));
+              matchMethod = 'BARCODE_FALLBACK';
+              matchLabel = 'Fallback Código de Barras';
+              matchScore = 97;
+            } else if (!peyaItem.baseAtc.endsWith('SINRAIZ') && idxPharmaCore.has(peyaItem.pharmaCore)) {
+              matchedPartner = pickBestFromBucket(idxPharmaCore.get(peyaItem.pharmaCore));
+              matchMethod = 'PHARMA_CODE';
+              matchLabel = 'Match Código Farmacéutico';
+              matchScore = 93;
+            } else if (topCandidates.length > 0 && topCandidates[0].score >= threshold) {
+              matchedPartner = partnerItems[topCandidates[0].partnerId];
+              matchMethod = 'FUZZY_NAME';
+              matchLabel = 'Match Nombre (Fuzzy + Dosis)';
+              matchScore = topCandidates[0].score;
+            }
+          }
+
+          let doseMismatch = false;
+          let unitBoxMismatch = false;
+          if (matchedPartner) {
+            const alerts = evaluateClinicalAlerts(peyaItem, matchedPartner);
+            doseMismatch = alerts.doseMismatch;
+            unitBoxMismatch = alerts.unitBoxMismatch;
+          }
+
+          // Asegurar que el candidato seleccionado también aparezca en la lista de opciones del modal
+          const candidateOptions = topCandidates.map(c => {
+            const p = partnerItems[c.partnerId];
+            return {
+              partnerId: p.id,
+              name: p.name,
+              sku: p.rawSku,
+              barcode: p.rawBarcode,
+              price: p.price,
+              active: p.active,
+              pharmaFull: p.pharmaFull,
+              score: c.score,
+              doseMismatch: c.doseMismatch,
+              unitBoxMismatch: c.unitBoxMismatch
+            };
+          });
+
+          if (matchedPartner && !candidateOptions.some(c => c.partnerId === matchedPartner.id)) {
+            candidateOptions.unshift({
+              partnerId: matchedPartner.id,
+              name: matchedPartner.name,
+              sku: matchedPartner.rawSku,
+              barcode: matchedPartner.rawBarcode,
+              price: matchedPartner.price,
+              active: matchedPartner.active,
+              pharmaFull: matchedPartner.pharmaFull,
+              score: matchScore,
+              doseMismatch,
+              unitBoxMismatch
+            });
+          }
+
+          matchResults[i] = {
+            rowIdx: i,
+            peyaName: peyaItem.name,
+            peyaSku: peyaItem.rawSku,
+            peyaCleanSku: peyaItem.cleanSku,
+            peyaHasSku: peyaItem.hasSku,
+            peyaIsTempSku: peyaItem.isTempSku,
+            peyaBarcode: peyaItem.rawBarcode,
+            peyaBarcodeNorm: peyaItem.barcodeNorm,
+            peyaCategory: peyaItem.category,
+            pharmaCode: peyaItem.pharmaFull,
+            baseAtc: peyaItem.baseAtc,
+            matchMethod,
+            matchLabel,
+            matchScore,
+            doseMismatch,
+            unitBoxMismatch,
+            partnerMatched: matchedPartner ? {
+              id: matchedPartner.id,
+              name: matchedPartner.name,
+              sku: matchedPartner.rawSku,
+              barcode: matchedPartner.rawBarcode,
+              price: matchedPartner.price,
+              active: matchedPartner.active,
+              pharmaFull: matchedPartner.pharmaFull
+            } : null,
+            candidates: candidateOptions.slice(0, 4)
+          };
+
+          processedCount++;
+          if (i % 2000 === 0 && i > 0) {
+            reportProgress('Conciliando Catálogos', \`Conciliados \${i.toLocaleString()} de \${peyaRows.length.toLocaleString()} productos de PedidosYa...\`, 52 + (i / Math.max(1, peyaRows.length)) * 30);
+          }
+        }
+
+        // =====================================================================
+        // ETAPA 3: DETECCIÓN DE DUPLICADOS EN PEDIDOSYA Y EN PARTNER (O(N))
+        // =====================================================================
+        reportProgress('Detectando Duplicados', 'Agrupando SKUs repetidos por Barcode, Código Farmacéutico y Nombre...', 86);
+
+        function detectDuplicatesInCatalog(items, sourceLabel) {
+          // Unión rápida por clave exacta: Barcode Normalizado, PharmaFull válido o Nombre Canónico
+          const parent = new Int32Array(items.length);
+          for (let i = 0; i < items.length; i++) parent[i] = i;
+          function find(x) {
+            while (parent[x] !== x) {
+              parent[x] = parent[parent[x]];
+              x = parent[x];
+            }
+            return x;
+          }
+          function union(a, b) {
+            const ra = find(a), rb = find(b);
+            if (ra !== rb) parent[rb] = ra;
+          }
+
+          const seenBarcode = new Map();
+          const seenCanonical = new Map();
+          const seenExactNormName = new Map();
+
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (!it.name) continue;
+
+            // 1. Mismo Código de Barras normalizado y misma dosis
+            if (it.barcodeNorm) {
+              const bKey = it.barcodeNorm + '|' + it.doseStr;
+              if (seenBarcode.has(bKey)) {
+                union(seenBarcode.get(bKey), i);
+              } else {
+                seenBarcode.set(bKey, i);
+              }
+            }
+
+            // 2. Mismo nombre exacto sin acentos
+            const cleanExact = stripAccents(it.name).toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (cleanExact.length >= 5) {
+              if (seenExactNormName.has(cleanExact)) {
+                union(seenExactNormName.get(cleanExact), i);
+              } else {
+                seenExactNormName.set(cleanExact, i);
+              }
+            }
+
+            // 3. Mismo Código Farmacéutico Completo + Nombre Canónico (si tiene tokens claros)
+            if (it.coreTokens.length >= 2 && it.canonicalName.length >= 8) {
+              const cKey = it.pharmaFull + '|' + it.canonicalName;
+              if (seenCanonical.has(cKey)) {
+                union(seenCanonical.get(cKey), i);
+              } else {
+                seenCanonical.set(cKey, i);
+              }
+            }
+          }
+
+          const clusters = new Map();
+          for (let i = 0; i < items.length; i++) {
+            const root = find(i);
+            let arr = clusters.get(root);
+            if (!arr) {
+              arr = [];
+              clusters.set(root, arr);
+            }
+            arr.push(items[i]);
+          }
+
+          const groups = [];
+          let gCounter = 0;
+          for (const members of clusters.values()) {
+            if (members.length < 2) continue;
+
+            // Ordenar miembros para elegir automáticamente el SKU Maestro Recomendado:
+            // Prioriza: 1) Activo = true, 2) SKU numérico limpio sin XX/CAMBIO, 3) Tiene Barcode válido
+            const sorted = members.slice().sort((a, b) => {
+              const scoreA = (a.active ? 100 : 0) + (a.rawSku && !a.isTempSku ? 40 : 0) + (/^\\d+$/.test(a.rawSku) ? 20 : 0) + (a.barcodeNorm ? 15 : 0);
+              const scoreB = (b.active ? 100 : 0) + (b.rawSku && !b.isTempSku ? 40 : 0) + (/^\\d+$/.test(b.rawSku) ? 20 : 0) + (b.barcodeNorm ? 15 : 0);
+              return scoreB - scoreA;
+            });
+
+            const activeCount = sorted.filter(m => m.active).length;
+            const prices = sorted.map(m => m.price || 0).filter(p => p > 0);
+            let minPrice = 0, maxPrice = 0, hasPriceAlert = false;
+            if (prices.length >= 2) {
+              minPrice = Math.min(...prices);
+              maxPrice = Math.max(...prices);
+              if (minPrice > 0 && (maxPrice / minPrice) >= 3.0) {
+                hasPriceAlert = true;
+              }
+            }
+            const hasTempSku = sorted.some(m => m.isTempSku || !m.rawSku);
+            const isCriticalActive = activeCount >= 2;
+
+            groups.push({
+              groupId: sourceLabel + '_DUP_' + (++gCounter),
+              source: sourceLabel, // 'PEYA' o 'PARTNER'
+              title: sorted[0].name,
+              pharmaCode: sorted[0].pharmaFull,
+              activeCount,
+              isCriticalActive,
+              hasPriceAlert,
+              minPrice,
+              maxPrice,
+              hasTempSku,
+              masterIndex: 0, // Índice dentro de 'members' seleccionado como SKU Maestro
+              members: sorted.map((m, idx) => ({
+                memberIdx: idx,
+                name: m.name,
+                sku: m.rawSku || '(SIN SKU)',
+                barcode: m.rawBarcode || '—',
+                price: m.price || 0,
+                active: m.active,
+                isTempSku: m.isTempSku || !m.rawSku,
+                pharmaCode: m.pharmaFull
+              }))
+            });
+          }
+
+          // Ordenar grupos: primero Críticos (2+ activos), luego Alerta Precio >3x, luego mayor cantidad de repetidos
+          groups.sort((a, b) => {
+            if (a.isCriticalActive !== b.isCriticalActive) return a.isCriticalActive ? -1 : 1;
+            if (a.hasPriceAlert !== b.hasPriceAlert) return a.hasPriceAlert ? -1 : 1;
+            return b.members.length - a.members.length;
+          });
+
+          return groups;
+        }
+
+        const peyaDups = detectDuplicatesInCatalog(peyaParsedForDedup, 'PEYA');
+        const partnerDups = detectDuplicatesInCatalog(partnerItems, 'PARTNER');
+        const allDuplicates = [...peyaDups, ...partnerDups];
+
+        const partnerActiveCount = partnerItems.reduce((acc, it) => acc + (it.active ? 1 : 0), 0);
+
+        reportProgress('Completado', 'Conciliación finalizada con éxito.', 100);
+
+        self.postMessage({
+          type: 'DONE',
+          matchResults,
+          duplicateGroups: allDuplicates,
+          stats: {
+            peyaTotal: peyaRows.length,
+            partnerTotal: partnerRows.length,
+            partnerActiveCount,
+            elapsedMs: Math.round(performance.now() - startTime)
+          }
+        });
+      };
+    `;
+
+    /***************************************************************************
+     * 5. PARSEO DE ARCHIVOS (EXCEL & CSV) Y MAPEO AUTOMÁTICO DE COLUMNAS
+     ***************************************************************************/
+    const COLUMN_SYNONYMS = {
+      name: ['product name', 'product_name', 'name', 'nombre', 'descripcion', 'description', 'producto', 'titulo', 'articulo'],
+      sku: ['sku', 'codigo', 'id_producto', 'item_id', 'product_id', 'cod_interno', 'sku_partner'],
+      barcode: ['barcode', 'barcode 1', 'barcode_1', 'ean', 'ean13', 'gtin', 'upc', 'codigo de barra', 'codigo_barra', 'cod_barra'],
+      pharma: ['pharma_code', 'codigo_farmaceutico', 'atc', 'codigo atc', 'principio_activo', 'molecula'],
+      price: ['price', 'precio', 'pvp', 'valor', 'costo', 'unit_price'],
+      active: ['active', 'activo', 'estado', 'estado kvi', 'status', 'habilitado', 'enabled'],
+      category: ['categoria', 'category', 'category 1', 'category_1', 'kvi_pim', 'departamento', 'familia']
+    };
+
+    function guessBestHeader(headers, targetKey) {
+      const synonyms = COLUMN_SYNONYMS[targetKey] || [];
+      const normHeaders = headers.map(h => String(h).trim().toLowerCase());
+      // Exact match first
+      for (const syn of synonyms) {
+        const idx = normHeaders.indexOf(syn);
+        if (idx !== -1) return headers[idx];
+      }
+      // Substring match
+      for (const syn of synonyms) {
+        const idx = normHeaders.findIndex(h => h.includes(syn));
+        if (idx !== -1) return headers[idx];
+      }
+      return '';
+    }
+
+    function populateMappingSelects(fileNum, headers) {
+      const fields = fileNum === 1
+        ? ['name', 'sku', 'barcode', 'pharma', 'category', 'active']
+        : ['name', 'sku', 'barcode', 'price', 'active', 'category'];
+
+      fields.forEach(field => {
+        const sel = document.getElementById(`map${fileNum}_${field}`);
+        if (!sel) return;
+        const guessed = guessBestHeader(headers, field);
+        let html = `<option value="">-- Sin asignar --</option>`;
+        headers.forEach(h => {
+          const selected = h === guessed ? 'selected' : '';
+          html += `<option value="${escapeHtml(h)}" ${selected}>${escapeHtml(h)}</option>`;
+        });
+        sel.innerHTML = html;
+      });
+    }
+
+    function updateReadyState() {
+      const ready = AppState.rawRows1.length > 0 && AppState.rawRows2.length > 0;
+      document.getElementById('btnRunEngineMain').disabled = !ready;
+      document.getElementById('btnRunEngineHeader').disabled = !ready;
+
+      // Actualizar contadores rápidos preliminares
+      document.getElementById('kpiPeyaCount').textContent = AppState.rawRows1.length.toLocaleString();
+      document.getElementById('kpiPartnerCount').textContent = AppState.rawRows2.length.toLocaleString();
+    }
+
+    function extractSheetRows(workbook, sheetName, fileNum) {
+      const worksheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+      const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+      if (fileNum === 1) {
+        AppState.rawRows1 = rows;
+        AppState.headers1 = headers;
+        populateMappingSelects(1, headers);
+        document.getElementById('statusFile1').className = 'badge-pill bg-emerald-100 text-emerald-800';
+        document.getElementById('statusFile1').innerHTML = `<i class="fa-solid fa-check"></i> ${rows.length.toLocaleString()} filas`;
+      } else {
+        AppState.rawRows2 = rows;
+        AppState.headers2 = headers;
+        populateMappingSelects(2, headers);
+        document.getElementById('statusFile2').className = 'badge-pill bg-emerald-100 text-emerald-800';
+        document.getElementById('statusFile2').innerHTML = `<i class="fa-solid fa-check"></i> ${rows.length.toLocaleString()} filas`;
+      }
+      updateReadyState();
+    }
+
+    function handleFileUpload(file, fileNum) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const labelEl = document.getElementById(`file${fileNum}NameLabel`);
+      const statusEl = document.getElementById(`statusFile${fileNum}`);
+      labelEl.textContent = file.name;
+      statusEl.className = 'badge-pill bg-amber-100 text-amber-800';
+      statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Leyendo...`;
+
+      if (ext === 'csv' || ext === 'txt') {
+        document.getElementById(`sheetSelectorWrap${fileNum}`).classList.add('hidden');
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: function(results) {
+            const rows = results.data || [];
+            const headers = results.meta && results.meta.fields ? results.meta.fields : (rows[0] ? Object.keys(rows[0]) : []);
+            if (fileNum === 1) {
+              AppState.rawRows1 = rows;
+              AppState.headers1 = headers;
+            } else {
+              AppState.rawRows2 = rows;
+              AppState.headers2 = headers;
+            }
+            populateMappingSelects(fileNum, headers);
+            statusEl.className = 'badge-pill bg-emerald-100 text-emerald-800';
+            statusEl.innerHTML = `<i class="fa-solid fa-check"></i> ${rows.length.toLocaleString()} filas`;
+            showToast(`Archivo "${file.name}" cargado (${rows.length.toLocaleString()} registros).`, 'success');
+            updateReadyState();
+          },
+          error: function(err) {
+            statusEl.className = 'badge-pill bg-rose-100 text-rose-700';
+            statusEl.textContent = 'Error CSV';
+            showToast('Error al leer el archivo CSV: ' + err.message, 'error');
+          }
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            if (fileNum === 1) AppState.workbook1 = workbook;
+            else AppState.workbook2 = workbook;
+
+            const sheetNames = workbook.SheetNames;
+            const sheetWrap = document.getElementById(`sheetSelectorWrap${fileNum}`);
+            const sheetSel = document.getElementById(`sheetSelect${fileNum}`);
+
+            // Preferir hoja 'Products' si existe
+            let preferredSheet = sheetNames.find(s => s.toLowerCase().includes('product')) || sheetNames[0];
+
+            if (sheetNames.length > 1) {
+              sheetWrap.classList.remove('hidden');
+              sheetSel.innerHTML = sheetNames.map(s =>
+                `<option value="${escapeHtml(s)}" ${s === preferredSheet ? 'selected' : ''}>${escapeHtml(s)}</option>`
+              ).join('');
+            } else {
+              sheetWrap.classList.add('hidden');
+            }
+
+            extractSheetRows(workbook, preferredSheet, fileNum);
+            showToast(`Excel "${file.name}" cargado (${sheetNames.length} hoja/s).`, 'success');
+          } catch (err) {
+            statusEl.className = 'badge-pill bg-rose-100 text-rose-700';
+            statusEl.textContent = 'Error Excel';
+            showToast('No se pudo leer el archivo Excel: ' + err.message, 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    // Configurar eventos de subida y Drag & Drop
+    [1, 2].forEach(num => {
+      const input = document.getElementById(`fileInput${num}`);
+      const dz = document.getElementById(`dropzone${num}`);
+      const sheetSel = document.getElementById(`sheetSelect${num}`);
+
+      input.addEventListener('change', e => {
+        if (e.target.files && e.target.files[0]) handleFileUpload(e.target.files[0], num);
+      });
+
+      dz.addEventListener('dragover', e => {
+        e.preventDefault();
+        dz.classList.add('dropzone-active');
+      });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dropzone-active'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('dropzone-active');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFileUpload(e.dataTransfer.files[0], num);
+        }
+      });
+
+      sheetSel.addEventListener('change', e => {
+        const wb = num === 1 ? AppState.workbook1 : AppState.workbook2;
+        if (wb) extractSheetRows(wb, e.target.value, num);
+      });
+    });
+
+    // Slider de umbral
+    document.getElementById('thresholdSlider').addEventListener('input', e => {
+      document.getElementById('thresholdLabel').textContent = e.target.value + '%';
+    });
+
+    /***************************************************************************
+     * 6. EJECUCIÓN DEL MOTOR EN WEB WORKER REAL
+     ***************************************************************************/
+    function runReconciliationEngine() {
+      if (AppState.rawRows1.length === 0 || AppState.rawRows2.length === 0) {
+        showToast('Por favor carga ambos catálogos antes de iniciar la conciliación.', 'warning');
+        return;
+      }
+
+      const map1 = {
+        name: document.getElementById('map1_name').value,
+        sku: document.getElementById('map1_sku').value,
+        barcode: document.getElementById('map1_barcode').value,
+        pharma: document.getElementById('map1_pharma').value,
+        category: document.getElementById('map1_category').value,
+        active: document.getElementById('map1_active').value
+      };
+
+      const map2 = {
+        name: document.getElementById('map2_name').value,
+        sku: document.getElementById('map2_sku').value,
+        barcode: document.getElementById('map2_barcode').value,
+        price: document.getElementById('map2_price').value,
+        active: document.getElementById('map2_active').value,
+        category: document.getElementById('map2_category').value
+      };
+
+      if (!map1.name || !map2.name) {
+        showToast('Debes seleccionar la columna "Nombre del Producto" en ambos archivos.', 'error');
+        return;
+      }
+
+      // Terminar worker previo si estaba corriendo
+      if (AppState.worker) {
+        AppState.worker.terminate();
+        AppState.worker = null;
+      }
+
+      const progressPanel = document.getElementById('progressPanel');
+      progressPanel.classList.remove('hidden');
+      document.getElementById('progressBarFill').style.width = '2%';
+      document.getElementById('progressPercent').textContent = '2%';
+
+      const blob = new Blob([WORKER_SOURCE], { type: 'application/javascript' });
+      const workerUrl = URL.createObjectURL(blob);
+      const worker = new Worker(workerUrl);
+      AppState.worker = worker;
+
+      const threshold = parseInt(document.getElementById('thresholdSlider').value, 10) || 60;
+      const strictDose = document.getElementById('chkStrictDose').checked;
+
+      worker.onmessage = function(e) {
+        const msg = e.data;
+        if (msg.type === 'PROGRESS') {
+          document.getElementById('progressStage').textContent = msg.stage;
+          document.getElementById('progressDetail').textContent = msg.detail;
+          document.getElementById('progressBarFill').style.width = msg.percent + '%';
+          document.getElementById('progressPercent').textContent = msg.percent + '%';
+          document.getElementById('progressSpeed').textContent = msg.speed.toLocaleString() + ' prod/seg';
+        } else if (msg.type === 'DONE') {
+          URL.revokeObjectURL(workerUrl);
+          AppState.worker = null;
+          progressPanel.classList.add('hidden');
+
+          AppState.matchResults = msg.matchResults;
+          AppState.duplicateGroups = msg.duplicateGroups;
+
+          refreshAllKpis(msg.stats);
+          applyMatchFilters();
+          applyDuplicateFilters();
+
+          document.getElementById('btnExportExcel').disabled = false;
+          document.getElementById('btnExportCSV').disabled = false;
+
+          showToast(
+            `Conciliación completada en ${(msg.stats.elapsedMs / 1000).toFixed(2)}s (${msg.stats.peyaTotal.toLocaleString()} PeYa vs ${msg.stats.partnerTotal.toLocaleString()} Partner).`,
+            'success'
+          );
+
+          switchTab('tab-matching');
+        }
+      };
+
+      worker.onerror = function(err) {
+        progressPanel.classList.add('hidden');
+        showToast('Error en el Web Worker: ' + err.message, 'error');
+      };
+
+      worker.postMessage({
+        peyaRows: AppState.rawRows1,
+        partnerRows: AppState.rawRows2,
+        map1,
+        map2,
+        atcDictionary: AppState.atcDictionary,
+        threshold,
+        strictDose
+      });
+    }
+
+    document.getElementById('btnRunEngineMain').addEventListener('click', runReconciliationEngine);
+    document.getElementById('btnRunEngineHeader').addEventListener('click', runReconciliationEngine);
+
+    document.getElementById('btnCancelWorker').addEventListener('click', () => {
+      if (AppState.worker) {
+        AppState.worker.terminate();
+        AppState.worker = null;
+        document.getElementById('progressPanel').classList.add('hidden');
+        showToast('Procesamiento en segundo plano cancelado.', 'warning');
+      }
+    });
+
+    /***************************************************************************
+     * 7. ACTUALIZACIÓN DE KPIs DINÁMICOS
+     ***************************************************************************/
+    function refreshAllKpis(statsOverride) {
+      const results = AppState.matchResults;
+      const dups = AppState.duplicateGroups;
+
+      const peyaTotal = results.length;
+      const noSkuCount = results.filter(r => !r.peyaHasSku).length;
+      const matchedTotal = results.filter(r => r.matchMethod !== 'UNMATCHED').length;
+      const noSkuResolved = results.filter(r => !r.peyaHasSku && r.matchMethod !== 'UNMATCHED').length;
+      const alertsCount = results.filter(r => r.doseMismatch || r.unitBoxMismatch).length;
+      const criticalDups = dups.filter(d => d.isCriticalActive).length;
+
+      document.getElementById('kpiPeyaCount').textContent = peyaTotal.toLocaleString();
+      document.getElementById('kpiPeyaNoSku').textContent = `${noSkuCount.toLocaleString()} sin SKU asignado`;
+
+      if (statsOverride) {
+        document.getElementById('kpiPartnerCount').textContent = statsOverride.partnerTotal.toLocaleString();
+        document.getElementById('kpiPartnerActive').textContent = `${statsOverride.partnerActiveCount.toLocaleString()} productos activos`;
+      }
+
+      const pct = peyaTotal > 0 ? ((matchedTotal / peyaTotal) * 100).toFixed(1) : '0.0';
+      document.getElementById('kpiMatchedTotal').textContent = matchedTotal.toLocaleString();
+      document.getElementById('kpiMatchRate').textContent = `${pct}% cobertura lograda`;
+
+      document.getElementById('kpiNoSkuResolved').textContent = noSkuResolved.toLocaleString();
+      document.getElementById('kpiAlertsCount').textContent = alertsCount.toLocaleString();
+
+      document.getElementById('kpiDuplicatesCount').textContent = dups.length.toLocaleString();
+      document.getElementById('kpiCriticalDups').textContent = `${criticalDups.toLocaleString()} críticos (2+ activos)`;
+
+      document.getElementById('badgeTabMatching').textContent = peyaTotal.toLocaleString();
+      document.getElementById('badgeTabDuplicates').textContent = dups.length.toLocaleString();
+
+      // Actualizar contador en el selector de filtro
+      const allOpt = document.querySelector('#filterMatchType option[value="ALL"]');
+      if (allOpt) allOpt.textContent = `Todos los estados (${peyaTotal.toLocaleString()})`;
+    }
+
+    /***************************************************************************
+     * 8. RENDERIZADO VIRTUALIZADO / PAGINADO DE TABLA DE CONCILIACIÓN
+     ***************************************************************************/
+    function getMethodBadgeHtml(row) {
+      const styles = {
+        NO_SKU_BARCODE: 'bg-sky-100 text-sky-800 border border-sky-300',
+        NO_SKU_PHARMA: 'bg-cyan-100 text-cyan-800 border border-cyan-300',
+        NO_SKU_NAME: 'bg-indigo-100 text-indigo-800 border border-indigo-300',
+        SKU_EXACT: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
+        SKU_CLEAN: 'bg-teal-100 text-teal-800 border border-teal-300',
+        BARCODE_FALLBACK: 'bg-blue-100 text-blue-800 border border-blue-300',
+        PHARMA_CODE: 'bg-violet-100 text-violet-800 border border-violet-300',
+        FUZZY_NAME: 'bg-amber-100 text-amber-900 border border-amber-300',
+        MANUAL: 'bg-slate-900 text-white border border-slate-700',
+        UNMATCHED: 'bg-rose-50 text-rose-700 border border-rose-200'
+      };
+      const cls = styles[row.matchMethod] || styles.UNMATCHED;
+      return `<span class="badge-pill ${cls}">${escapeHtml(row.matchLabel)}</span>`;
+    }
+
+    function applyMatchFilters() {
+      const q = document.getElementById('searchMatchInput').value.trim().toLowerCase();
+      const typeFilter = document.getElementById('filterMatchType').value;
+
+      AppState.filteredMatches = AppState.matchResults.filter(r => {
+        if (typeFilter !== 'ALL') {
+          if (typeFilter === 'NO_SKU_BARCODE' && r.matchMethod !== 'NO_SKU_BARCODE') return false;
+          if (typeFilter === 'NO_SKU_OTHER' && r.matchMethod !== 'NO_SKU_PHARMA' && r.matchMethod !== 'NO_SKU_NAME') return false;
+          if (typeFilter === 'SKU_EXACT' && r.matchMethod !== 'SKU_EXACT') return false;
+          if (typeFilter === 'SKU_CLEAN' && r.matchMethod !== 'SKU_CLEAN') return false;
+          if (typeFilter === 'BARCODE_FALLBACK' && r.matchMethod !== 'BARCODE_FALLBACK') return false;
+          if (typeFilter === 'PHARMA_CODE' && r.matchMethod !== 'PHARMA_CODE') return false;
+          if (typeFilter === 'FUZZY_NAME' && r.matchMethod !== 'FUZZY_NAME') return false;
+          if (typeFilter === 'ALERTS' && !r.doseMismatch && !r.unitBoxMismatch) return false;
+          if (typeFilter === 'UNMATCHED' && r.matchMethod !== 'UNMATCHED') return false;
+        }
+
+        if (q) {
+          const hay = (
+            r.peyaName + ' ' +
+            r.peyaSku + ' ' +
+            r.peyaBarcode + ' ' +
+            r.pharmaCode + ' ' +
+            (r.partnerMatched ? r.partnerMatched.name + ' ' + r.partnerMatched.sku + ' ' + r.partnerMatched.barcode : '')
+          ).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      AppState.matchPage = 1;
+      renderMatchingTable();
+    }
+
+    function renderMatchingTable() {
+      const tbody = document.getElementById('matchingTableBody');
+      const total = AppState.filteredMatches.length;
+      const pageSize = AppState.matchPageSize;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (AppState.matchPage > totalPages) AppState.matchPage = totalPages;
+
+      const start = (AppState.matchPage - 1) * pageSize;
+      const end = Math.min(total, start + pageSize);
+      const slice = AppState.filteredMatches.slice(start, end);
+
+      document.getElementById('matchPaginationInfo').textContent =
+        total === 0 ? 'No hay registros que coincidan con el filtro' : `Mostrando ${(start + 1).toLocaleString()} - ${end.toLocaleString()} de ${total.toLocaleString()} productos`;
+      document.getElementById('matchPageIndicator').textContent = `Pág. ${AppState.matchPage} / ${totalPages}`;
+      document.getElementById('btnMatchPrev').disabled = AppState.matchPage <= 1;
+      document.getElementById('btnMatchNext').disabled = AppState.matchPage >= totalPages;
+
+      if (slice.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400">No se encontraron productos para los criterios actuales.</td></tr>`;
+        return;
+      }
+
+      const rowsHtml = slice.map(r => {
+        const skuDisplay = r.peyaHasSku
+          ? `<span class="font-mono font-bold text-slate-800">${escapeHtml(r.peyaSku)}</span>${r.peyaIsTempSku ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">XX/TEMP</span>` : ''}`
+          : `<span class="badge-pill bg-amber-50 text-amber-800 border border-amber-300"><i class="fa-solid fa-link-slash"></i> SIN SKU</span>`;
+
+        const barcodeDisplay = r.peyaBarcode
+          ? `<div class="text-[11px] font-mono text-slate-500 mt-0.5"><i class="fa-solid fa-barcode mr-1"></i>${escapeHtml(r.peyaBarcode)}</div>`
+          : `<div class="text-[11px] text-slate-400 mt-0.5">Sin barcode</div>`;
+
+        const alertsHtml = [
+          r.doseMismatch ? `<span class="badge-pill bg-rose-100 text-rose-800 border border-rose-300 mt-1"><i class="fa-solid fa-triangle-exclamation"></i> Alerta Dosis Distinta</span>` : '',
+          r.unitBoxMismatch ? `<span class="badge-pill bg-amber-100 text-amber-900 border border-amber-300 mt-1"><i class="fa-solid fa-box-open"></i> Caja vs Detalle</span>` : ''
+        ].filter(Boolean).join(' ');
+
+        const partnerCell = r.partnerMatched
+          ? `
+            <div class="font-semibold text-slate-900">${escapeHtml(r.partnerMatched.name)}</div>
+            <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-600">
+              <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded font-semibold">SKU: ${escapeHtml(r.partnerMatched.sku || 'N/A')}</span>
+              ${r.partnerMatched.barcode ? `<span class="font-mono text-slate-500"><i class="fa-solid fa-barcode mr-1"></i>${escapeHtml(r.partnerMatched.barcode)}</span>` : ''}
+              ${r.partnerMatched.price > 0 ? `<span class="font-bold text-emerald-700">RD$ ${r.partnerMatched.price.toFixed(2)}</span>` : ''}
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.partnerMatched.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                ${r.partnerMatched.active ? 'ACTIVO' : 'INACTIVO'}
+              </span>
+            </div>
+          `
+          : `<span class="text-slate-400 italic">No se halló equivalente sobre el umbral</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="py-3 px-3.5 align-top max-w-xs">
+              <div class="font-bold text-slate-900 leading-snug">${escapeHtml(r.peyaName)}</div>
+              ${r.peyaCategory ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.peyaCategory)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 align-top whitespace-nowrap">
+              <div>${skuDisplay}</div>
+              ${barcodeDisplay}
+            </td>
+            <td class="py-3 px-3 align-top">
+              <span class="inline-block font-mono text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200">
+                ${escapeHtml(r.pharmaCode)}
+              </span>
+            </td>
+            <td class="py-3 px-3 align-top">
+              <div class="flex flex-col items-start gap-1">
+                ${getMethodBadgeHtml(r)}
+                ${r.matchScore > 0 ? `<span class="text-[11px] font-bold text-slate-600">Confianza: ${r.matchScore}%</span>` : ''}
+                ${alertsHtml}
+              </div>
+            </td>
+            <td class="py-3 px-3.5 align-top max-w-sm">
+              ${partnerCell}
+            </td>
+            <td class="py-3 px-3 align-top text-right whitespace-nowrap">
+              <button onclick="openCandidateModal(${r.rowIdx})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-peya-light hover:text-peya hover:border-peya-border border border-slate-300 text-slate-700 font-semibold transition text-[11px]">
+                <i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Top ${r.candidates.length} / Editar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.innerHTML = rowsHtml;
+    }
+
+    document.getElementById('searchMatchInput').addEventListener('input', applyMatchFilters);
+    document.getElementById('filterMatchType').addEventListener('change', applyMatchFilters);
+    document.getElementById('matchPageSize').addEventListener('change', e => {
+      AppState.matchPageSize = parseInt(e.target.value, 10) || 50;
+      AppState.matchPage = 1;
+      renderMatchingTable();
+    });
+    document.getElementById('btnMatchPrev').addEventListener('click', () => {
+      if (AppState.matchPage > 1) {
+        AppState.matchPage--;
+        renderMatchingTable();
+      }
+    });
+    document.getElementById('btnMatchNext').addEventListener('click', () => {
+      AppState.matchPage++;
+      renderMatchingTable();
+    });
+
+    /***************************************************************************
+     * 9. MODAL TOP 3 CANDIDATOS Y EDICIÓN DIRECTA DE CÓDIGO FARMACÉUTICO
+     ***************************************************************************/
+    window.openCandidateModal = function(rowIdx) {
+      const row = AppState.matchResults[rowIdx];
+      if (!row) return;
+      AppState.activeModalRowIdx = rowIdx;
+
+      document.getElementById('modalSubtitle').textContent =
+        `PedidosYa: "${row.peyaName}" · SKU: ${row.peyaSku || 'SIN SKU'} · Barcode: ${row.peyaBarcode || 'N/A'}`;
+      document.getElementById('modalPharmaCodeInput').value = row.pharmaCode;
+
+      const listEl = document.getElementById('modalCandidatesList');
+      if (!row.candidates || row.candidates.length === 0) {
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 text-center">No hay candidatos cercanos en el catálogo del Partner para este producto.</div>`;
+      } else {
+        listEl.innerHTML = row.candidates.map((c, idx) => {
+          const isCurrent = row.partnerMatched && row.partnerMatched.id === c.partnerId;
+          return `
+            <div class="p-3.5 rounded-xl border ${isCurrent ? 'border-peya bg-peya-light/50' : 'border-slate-200 bg-white'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-900 text-white">#${idx + 1} · ${c.score}%</span>
+                  <span class="font-bold text-slate-900">${escapeHtml(c.name)}</span>
+                  ${isCurrent ? `<span class="badge-pill bg-peya text-white">Seleccionado</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 font-mono">
+                  <span>SKU: <strong>${escapeHtml(c.sku || 'N/A')}</strong></span>
+                  <span>Barcode: ${escapeHtml(c.barcode || 'N/A')}</span>
+                  ${c.price > 0 ? `<span class="text-emerald-700 font-sans font-bold">RD$ ${c.price.toFixed(2)}</span>` : ''}
+                  <span class="font-sans font-bold ${c.active ? 'text-emerald-700' : 'text-slate-400'}">${c.active ? 'Activo' : 'Inactivo'}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="text-[10px] font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">${escapeHtml(c.pharmaFull)}</span>
+                  ${c.doseMismatch ? `<span class="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Dosis Distinta</span>` : ''}
+                  ${c.unitBoxMismatch ? `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Unidad vs Caja</span>` : ''}
+                </div>
+              </div>
+              <button onclick="selectManualCandidate(${rowIdx}, ${idx})" class="px-3.5 py-2 rounded-xl text-xs font-bold ${isCurrent ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-peya text-white'} transition shrink-0">
+                ${isCurrent ? 'Confirmado' : 'Elegir este SKU'}
+              </button>
+            </div>
+          `;
+        }).join('') + `
+          <div class="pt-2 flex justify-end">
+            <button onclick="unmatchRowManual(${rowIdx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200">
+              Desvincular (Dejar sin match)
+            </button>
+          </div>
+        `;
+      }
+
+      document.getElementById('candidateModal').classList.remove('hidden');
+    };
+
+    window.selectManualCandidate = function(rowIdx, candIdx) {
+      const row = AppState.matchResults[rowIdx];
+      if (!row || !row.candidates[candIdx]) return;
+      const c = row.candidates[candIdx];
+      row.partnerMatched = {
+        id: c.partnerId,
+        name: c.name,
+        sku: c.sku,
+        barcode: c.barcode,
+        price: c.price,
+        active: c.active,
+        pharmaFull: c.pharmaFull
+      };
+      row.matchMethod = 'MANUAL';
+      row.matchLabel = 'Confirmado Manual';
+      row.matchScore = c.score;
+      row.doseMismatch = c.doseMismatch;
+      row.unitBoxMismatch = c.unitBoxMismatch;
+
+      document.getElementById('candidateModal').classList.add('hidden');
+      refreshAllKpis();
+      renderMatchingTable();
+      showToast(`Match actualizado manualmente a SKU ${c.sku || c.name}.`, 'success');
+    };
+
+    window.unmatchRowManual = function(rowIdx) {
+      const row = AppState.matchResults[rowIdx];
+      if (!row) return;
+      row.partnerMatched = null;
+      row.matchMethod = 'UNMATCHED';
+      row.matchLabel = 'Sin Coincidencia';
+      row.matchScore = 0;
+      row.doseMismatch = false;
+      row.unitBoxMismatch = false;
+
+      document.getElementById('candidateModal').classList.add('hidden');
+      refreshAllKpis();
+      renderMatchingTable();
+      showToast('Producto desvinculado.', 'info');
+    };
+
+    document.getElementById('btnSaveCustomPharmaCode').addEventListener('click', () => {
+      const idx = AppState.activeModalRowIdx;
+      if (idx === null || !AppState.matchResults[idx]) return;
+      const val = document.getElementById('modalPharmaCodeInput').value.trim().toUpperCase();
+      if (!val) return;
+      AppState.matchResults[idx].pharmaCode = val;
+      renderMatchingTable();
+      showToast(`Código Farmacéutico actualizado a "${val}".`, 'success');
+    });
+
+    document.getElementById('btnCloseModal').addEventListener('click', () => {
+      document.getElementById('candidateModal').classList.add('hidden');
+    });
+
+    /***************************************************************************
+     * 10. PESTAÑA DE DUPLICADOS A DEPURAR Y SELECCIÓN DE SKU MAESTRO
+     ***************************************************************************/
+    function applyDuplicateFilters() {
+      const q = document.getElementById('searchDupInput').value.trim().toLowerCase();
+      const src = document.getElementById('filterDupSource').value;
+      const sev = document.getElementById('filterDupSeverity').value;
+
+      AppState.filteredDuplicates = AppState.duplicateGroups.filter(g => {
+        if (src !== 'ALL' && g.source !== src) return false;
+        if (sev === 'CRITICAL_ACTIVE' && !g.isCriticalActive) return false;
+        if (sev === 'PRICE_ALERT' && !g.hasPriceAlert) return false;
+        if (sev === 'TEMP_SKU' && !g.hasTempSku) return false;
+
+        if (q) {
+          const hay = (
+            g.title + ' ' +
+            g.pharmaCode + ' ' +
+            g.members.map(m => m.name + ' ' + m.sku + ' ' + m.barcode).join(' ')
+          ).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      AppState.dupPage = 1;
+      renderDuplicatesList();
+    }
+
+    function renderDuplicatesList() {
+      const container = document.getElementById('duplicatesContainer');
+      const total = AppState.filteredDuplicates.length;
+      const pageSize = AppState.dupPageSize;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (AppState.dupPage > totalPages) AppState.dupPage = totalPages;
+
+      const start = (AppState.dupPage - 1) * pageSize;
+      const end = Math.min(total, start + pageSize);
+      const slice = AppState.filteredDuplicates.slice(start, end);
+
+      document.getElementById('dupPaginationInfo').textContent =
+        total === 0 ? '0 grupos duplicados' : `Mostrando grupos ${start + 1} - ${end} de ${total.toLocaleString()}`;
+      document.getElementById('dupPageIndicator').textContent = `Pág. ${AppState.dupPage} / ${totalPages}`;
+      document.getElementById('btnDupPrev').disabled = AppState.dupPage <= 1;
+      document.getElementById('btnDupNext').disabled = AppState.dupPage >= totalPages;
+
+      if (slice.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-xs">No se encontraron grupos repetidos con los filtros actuales.</div>`;
+        return;
+      }
+
+      container.innerHTML = slice.map(g => {
+        const sourceBadge = g.source === 'PEYA'
+          ? `<span class="badge-pill bg-peya-light text-peya border border-peya-border"><i class="fa-solid fa-bag-shopping"></i> Catálogo PedidosYa</span>`
+          : `<span class="badge-pill bg-indigo-50 text-indigo-700 border border-indigo-200"><i class="fa-solid fa-prescription-bottle-medical"></i> Catálogo Partner</span>`;
+
+        const badges = [
+          g.isCriticalActive ? `<span class="badge-pill bg-rose-600 text-white"><i class="fa-solid fa-fire"></i> CRÍTICO: ${g.activeCount} Activos en App</span>` : '',
+          g.hasPriceAlert ? `<span class="badge-pill bg-amber-100 text-amber-900 border border-amber-300"><i class="fa-solid fa-coins"></i> Alerta Precio Unidad vs Caja (RD$ ${g.minPrice.toFixed(2)} vs RD$ ${g.maxPrice.toFixed(2)})</span>` : '',
+          g.hasTempSku ? `<span class="badge-pill bg-slate-100 text-slate-700 border border-slate-300"><i class="fa-solid fa-tag"></i> SKU Temporal (XX / UNIT / CAMBIO)</span>` : ''
+        ].filter(Boolean).join(' ');
+
+        const rowsHtml = g.members.map((m, idx) => {
+          const isMaster = idx === g.masterIndex;
+          return `
+            <tr class="${isMaster ? 'bg-emerald-50/60' : 'hover:bg-slate-50'} text-xs">
+              <td class="py-2.5 px-3 font-semibold text-slate-900">
+                ${escapeHtml(m.name)}
+              </td>
+              <td class="py-2.5 px-3 font-mono font-bold text-slate-800 whitespace-nowrap">
+                ${escapeHtml(m.sku)}
+                ${m.isTempSku ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-sans">TEMP</span>` : ''}
+              </td>
+              <td class="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">${escapeHtml(m.barcode)}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-700 whitespace-nowrap">
+                ${m.price > 0 ? 'RD$ ' + m.price.toFixed(2) : '—'}
+              </td>
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                  ${m.active ? 'ACTIVO' : 'INACTIVO'}
+                </span>
+              </td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                ${isMaster
+                  ? `<span class="badge-pill bg-emerald-600 text-white"><i class="fa-solid fa-crown"></i> SKU Maestro (Conservar)</span>`
+                  : `<button onclick="setDuplicateMaster('${g.groupId}', ${idx})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-rose-700 font-bold text-[11px] transition">
+                      <i class="fa-solid fa-ban mr-1"></i>Desactivar · Hacer Maestro
+                    </button>`
+                }
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border ${g.isCriticalActive ? 'border-rose-300' : 'border-slate-200'} shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                ${sourceBadge}
+                <span class="font-extrabold text-sm text-slate-900">${escapeHtml(g.title)}</span>
+                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">${escapeHtml(g.pharmaCode)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${badges}
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400">
+                    <th class="py-2 px-3">Nombre Registrado</th>
+                    <th class="py-2 px-3">SKU</th>
+                    <th class="py-2 px-3">Código de Barras</th>
+                    <th class="py-2 px-3">Precio</th>
+                    <th class="py-2 px-3">Estado App</th>
+                    <th class="py-2 px-3 text-right">Acción Recomendada</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.setDuplicateMaster = function(groupId, newMasterIdx) {
+      const grp = AppState.duplicateGroups.find(g => g.groupId === groupId);
+      if (!grp) return;
+      grp.masterIndex = newMasterIdx;
+      renderDuplicatesList();
+      showToast(`SKU Maestro cambiado a "${grp.members[newMasterIdx].sku}".`, 'success');
+    };
+
+    document.getElementById('searchDupInput').addEventListener('input', applyDuplicateFilters);
+    document.getElementById('filterDupSource').addEventListener('change', applyDuplicateFilters);
+    document.getElementById('filterDupSeverity').addEventListener('change', applyDuplicateFilters);
+    document.getElementById('btnDupPrev').addEventListener('click', () => {
+      if (AppState.dupPage > 1) {
+        AppState.dupPage--;
+        renderDuplicatesList();
+      }
+    });
+    document.getElementById('btnDupNext').addEventListener('click', () => {
+      AppState.dupPage++;
+      renderDuplicatesList();
+    });
+
+    /***************************************************************************
+     * 11. DICCIONARIO CÓDIGO FARMACÉUTICO / ATC OMS
+     ***************************************************************************/
+    function renderAtcDictionary() {
+      const q = document.getElementById('searchDictInput').value.trim().toLowerCase();
+      const tbody = document.getElementById('dictTableBody');
+      document.getElementById('badgeTabDict').textContent = AppState.atcDictionary.length;
+
+      const filtered = AppState.atcDictionary.filter(d =>
+        !q || d.keyword.toLowerCase().includes(q) || d.code.toLowerCase().includes(q) || d.label.toLowerCase().includes(q)
+      );
+
+      tbody.innerHTML = filtered.map((d, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 font-mono font-bold text-peya">${escapeHtml(d.code)}</td>
+          <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(d.keyword)}</td>
+          <td class="py-2 px-3 text-slate-600">${escapeHtml(d.label)}</td>
+          <td class="py-2 px-3 text-right">
+            <button onclick="removeDictKeyword('${escapeHtml(d.keyword)}')" class="text-slate-400 hover:text-rose-600 px-2 py-1" title="Eliminar regla">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.removeDictKeyword = function(kw) {
+      AppState.atcDictionary = AppState.atcDictionary.filter(d => d.keyword !== kw);
+      renderAtcDictionary();
+      showToast(`Regla "${kw}" eliminada del diccionario.`, 'info');
+    };
+
+    document.getElementById('btnAddDictEntry').addEventListener('click', () => {
+      const kw = document.getElementById('dictInputKeyword').value.trim().toLowerCase();
+      const code = document.getElementById('dictInputCode').value.trim().toUpperCase();
+      const label = document.getElementById('dictInputLabel').value.trim() || 'Regla Personalizada Área Farmacia';
+
+      if (!kw || !code) {
+        showToast('Ingresa tanto la palabra clave como el código ATC/Farmacéutico.', 'warning');
+        return;
+      }
+
+      const existingIdx = AppState.atcDictionary.findIndex(d => d.keyword.toLowerCase() === kw);
+      if (existingIdx >= 0) {
+        AppState.atcDictionary[existingIdx] = { keyword: kw, code, label };
+      } else {
+        AppState.atcDictionary.unshift({ keyword: kw, code, label });
+      }
+
+      document.getElementById('dictInputKeyword').value = '';
+      document.getElementById('dictInputCode').value = '';
+      document.getElementById('dictInputLabel').value = '';
+      renderAtcDictionary();
+      showToast(`Molécula/Marca "${kw}" (${code}) guardada. Si ya cargaste archivos, presiona "Ejecutar Conciliación" para recalcular.`, 'success');
+    });
+
+    document.getElementById('searchDictInput').addEventListener('input', renderAtcDictionary);
+    renderAtcDictionary();
+
+    /***************************************************************************
+     * 12. DATOS DE DEMOSTRACIÓN REALES (PEDIDOSYA + PARTNER) Y SÚPER CATÁLOGO 50K
+     ***************************************************************************/
+    function loadRealPharmacyDemo() {
+      const demoPeya = [
+        { "product name": "Sinedol Acetaminofén 300mg Supositorio Pediatrico Caja x 6", "sku": "104501", "barcode": "7460123450011", "categoria": "Analgésicos", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Defensol-D Desloratadina 5mg Caja x 10 Tabletas", "sku": "", "barcode": "7460987650022", "categoria": "Antialérgicos", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Gencloben Crema Tubo 30G", "sku": "", "barcode": "", "categoria": "Dermatología", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Laxante Fleet Enema 133 ml", "sku": "", "barcode": "0301320001334", "categoria": "Digestivos", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Ibuwin Ibuprofeno 800Mg Capletas", "sku": "xx118752", "barcode": "7460118752009", "categoria": "Dolor e Inflamación", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Té Bye Flu Gripe y Tos Sobre Unidad", "sku": "", "barcode": "7460555111228", "categoria": "Antigripales", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Antigripal Alfa Venta Al Detalle Unidad", "sku": "209910", "barcode": "7460209910001", "categoria": "Antigripales", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Antigripal Alfa Venta Al Detalle Unidad", "sku": "CAMBIO00209910XX", "barcode": "7460209910001", "categoria": "Antigripales", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Amlodipina Ethical 5mg Caja x 30 Comprimidos", "sku": "301594XX", "barcode": "7460301594005", "categoria": "Cardiovascular", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Amlodipina Ethical 5mg Tabletas", "sku": "", "barcode": "7460301594010", "categoria": "Cardiovascular", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Omeprazol Acromax 20mg Caja x 14 Cápsulas", "sku": "", "barcode": "7861001220149", "categoria": "Gastritis", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Amoxicilina Sued 500mg Cápsula Venta al Detalle", "sku": "440120", "barcode": "7460440120003", "categoria": "Antibióticos", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Losartán Potásico MK 50mg Caja x 30 Tabletas", "sku": "CAMBIO00414XX", "barcode": "7702057014148", "categoria": "Hipertensión", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Lexapro Escitalopram 10mg Caja x 28 Tabletas", "sku": "", "barcode": "5702157102801", "categoria": "Sistema Nervioso", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Cataflam Diclofenaco Potásico 50mg Grageas Caja x 20", "sku": "500891", "barcode": "7501092750201", "categoria": "Dolor", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Azitromicina Rowe 500mg Caja x 3 Comprimidos", "sku": "", "barcode": "7460777500036", "categoria": "Antibióticos", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Salbutamol Inhalador 100mcg Aerosol 200 Dosis", "sku": "601122", "barcode": "8470006011224", "categoria": "Respiratorio", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Metformina Denk 850mg Caja x 30 Tabletas", "sku": "", "barcode": "4031657008502", "categoria": "Diabetes", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Atorvastatina Magnachem 20mg Caja x 30 Tabletas", "sku": "xx712300", "barcode": "7460712300304", "categoria": "Colesterol", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Ambroxol Pediatrico Jarabe 15mg/5ml Frasco 120ml", "sku": "", "barcode": "", "categoria": "Tos y Gripe", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Vitamina C Cebión 1000mg Tubo x 10 Tabletas Efervescentes", "sku": "880310", "barcode": "7501008803106", "categoria": "Vitaminas", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Vitamina C Cebion 1000mg Tubo x 10 Tabletas Efervescentes", "sku": "xx880310", "barcode": "7501008803106", "categoria": "Vitaminas", "kvi_pim": "KVI_ALTO", "estado kvi": "Activo" },
+        { "product name": "Clotrimazol Bayer Canesten Crema 1% Tubo 20g", "sku": "", "barcode": "4008500020109", "categoria": "Antimicóticos", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Pregabalina Lyrica 75mg Caja x 14 Cápsulas", "sku": "910450", "barcode": "5415062910450", "categoria": "Neurología", "kvi_pim": "KVI_MEDIO", "estado kvi": "Activo" },
+        { "product name": "Producto Exclusivo Sin Equivalente Test 999mg", "sku": "", "barcode": "9990001112223", "categoria": "Otros", "kvi_pim": "NO_KVI", "estado kvi": "Activo" }
+      ];
+
+      const demoPartner = [
+        { "sku": "104501", "name": "Supositorio Sinedol Pediátrico 300 mg Caja 6 Und", "price": 185.00, "active": "True", "barcode 1": "7460123450011", "category 1": "Analgesicos" },
+        { "sku": "900215", "name": "Defensol-D Desloratadina 5 mg 10 Tabletas", "price": 420.00, "active": "True", "barcode 1": "07460987650022", "category 1": "Antialergicos" },
+        { "sku": "774102", "name": "Crema Caplin Point Gencloben Original 30 g", "price": 210.00, "active": "True", "barcode 1": "7460774102309", "category 1": "Dermatologia" },
+        { "sku": "330199", "name": "Enema Laxante C.B. Fleet Adultos Frasco 133 ml", "price": 345.00, "active": "True", "barcode 1": "301320001334", "category 1": "Laxantes" },
+        { "sku": "118752", "name": "Ibuwin 800 mg Capletas Recubiertas Caja x 50", "price": 650.00, "active": "True", "barcode 1": "7460118752009", "category 1": "AINEs" },
+        { "sku": "118752XX", "name": "Ibuwin 800mg Capletas Venta Unidad", "price": 15.00, "active": "True", "barcode 1": "7460118752009", "category 1": "AINEs" },
+        { "sku": "555111", "name": "Sobre Té Bye Flu Día Antigripal Venta al Detalle 1 Unidad", "price": 38.50, "active": "True", "barcode 1": "7460555111228", "category 1": "Antigripales" },
+        { "sku": "209910", "name": "Antigripal Alfa Venta Al Detalle", "price": 16.94, "active": "True", "barcode 1": "7460209910001", "category 1": "Antigripales" },
+        { "sku": "209910CAJA", "name": "Antigripal Alfa Venta Al Detalle", "price": 163.80, "active": "True", "barcode 1": "7460209910001", "category 1": "Antigripales" },
+        { "sku": "301594", "name": "Amlodipina Ethical 5 mg Caja x 30 Comprimidos", "price": 390.00, "active": "True", "barcode 1": "7460301594005", "category 1": "Hipertension" },
+        { "sku": "301610", "name": "Amlodipina Ethical 10 mg Caja x 30 Comprimidos", "price": 540.00, "active": "True", "barcode 1": "7460301594010", "category 1": "Hipertension" },
+        { "sku": "810220", "name": "Omeprazol Acromax 20 mg Caja x 14 Capsulas", "price": 295.00, "active": "True", "barcode 1": "7861001220149", "category 1": "Gastro" },
+        { "sku": "440120", "name": "Amoxicilina Sued 500 mg Caja x 50 Cápsulas", "price": 780.00, "active": "True", "barcode 1": "7460440120003", "category 1": "Antibioticos" },
+        { "sku": "414", "name": "Losartán Potásico MK 50 mg Caja x 30 Tabletas", "price": 480.00, "active": "True", "barcode 1": "7702057014148", "category 1": "Cardio" },
+        { "sku": "660912", "name": "Lexapro Escitalopram 10 mg 28 Comprimidos", "price": 2890.00, "active": "True", "barcode 1": "5702157102801", "category 1": "Neurologia" },
+        { "sku": "500891", "name": "Cataflam 50 mg Grageas Caja x 20", "price": 620.00, "active": "True", "barcode 1": "7501092750201", "category 1": "Analgesicos" },
+        { "sku": "500891DUP", "name": "Cataflam 50mg Grageas Caja x 20", "price": 620.00, "active": "False", "barcode 1": "7501092750201", "category 1": "Analgesicos" },
+        { "sku": "777500", "name": "Azitromicina Rowe 500 mg Caja x 3 Comprimidos", "price": 495.00, "active": "True", "barcode 1": "7460777500036", "category 1": "Antibioticos" },
+        { "sku": "601122", "name": "Salbutamol Aerosol 100 mcg Inhalador 200 Dosis", "price": 310.00, "active": "True", "barcode 1": "8470006011224", "category 1": "Respiratorio" },
+        { "sku": "657850", "name": "Metformina Denk 850 mg Caja 30 Tabletas", "price": 410.00, "active": "True", "barcode 1": "4031657008502", "category 1": "Diabetes" },
+        { "sku": "712300", "name": "Atorvastatina Magnachem 20 mg Caja x 30 Tabletas", "price": 560.00, "active": "True", "barcode 1": "7460712300304", "category 1": "Colesterol" },
+        { "sku": "932120", "name": "Jarabe Ambroxol Pediátrico 15mg/5ml Frasco 120 ml", "price": 240.00, "active": "True", "barcode 1": "7460932120007", "category 1": "Respiratorio" },
+        { "sku": "880310", "name": "Vitamina C Cebión 1000 mg Efervescente Tubo x 10", "price": 325.00, "active": "True", "barcode 1": "7501008803106", "category 1": "Vitaminas" },
+        { "sku": "850020", "name": "Canestén Clotrimazol Crema Tópica 1% Tubo 20 g", "price": 375.00, "active": "True", "barcode 1": "4008500020109", "category 1": "Dermatologia" },
+        { "sku": "910450", "name": "Lyrica Pregabalina 75 mg Caja x 14 Cápsulas", "price": 1650.00, "active": "True", "barcode 1": "5415062910450", "category 1": "Neurologia" },
+        { "sku": "910451", "name": "Lyrica Pregabalina 150 mg Caja x 14 Cápsulas", "price": 2450.00, "active": "True", "barcode 1": "5415062910451", "category 1": "Neurologia" },
+        { "sku": "990101", "name": "Acetaminofén MK 500 mg Tabletas Caja x 100", "price": 280.00, "active": "True", "barcode 1": "7702057990101", "category 1": "Analgesicos" },
+        { "sku": "990102", "name": "Acetaminofen MK 500mg Tabletas Caja x 100", "price": 280.00, "active": "True", "barcode 1": "7702057990101", "category 1": "Analgesicos" }
+      ];
+
+      AppState.rawRows1 = demoPeya;
+      AppState.headers1 = Object.keys(demoPeya[0]);
+      AppState.rawRows2 = demoPartner;
+      AppState.headers2 = Object.keys(demoPartner[0]);
+
+      populateMappingSelects(1, AppState.headers1);
+      populateMappingSelects(2, AppState.headers2);
+
+      document.getElementById('file1NameLabel').textContent = 'Pharma_KVI_Table_Demo.csv (Ejemplo Real)';
+      document.getElementById('file2NameLabel').textContent = 'Partner_Products_Farmacia.xlsx (Ejemplo Real)';
+      document.getElementById('statusFile1').className = 'badge-pill bg-emerald-100 text-emerald-800';
+      document.getElementById('statusFile1').innerHTML = `<i class="fa-solid fa-check"></i> ${demoPeya.length} filas`;
+      document.getElementById('statusFile2').className = 'badge-pill bg-emerald-100 text-emerald-800';
+      document.getElementById('statusFile2').innerHTML = `<i class="fa-solid fa-check"></i> ${demoPartner.length} filas`;
+
+      updateReadyState();
+      runReconciliationEngine();
+    }
+
+    function runStressSimulation50k() {
+      showToast('Generando Súper Catálogo sintético de 50,000 productos farmacéuticos...', 'info');
+      setTimeout(() => {
+        const molecules = [
+          'Acetaminofén', 'Ibuprofeno', 'Amoxicilina', 'Omeprazol', 'Losartán',
+          'Amlodipina', 'Metformina', 'Atorvastatina', 'Loratadina', 'Desloratadina',
+          'Azitromicina', 'Diclofenaco', 'Meloxicam', 'Esomeprazol', 'Pregabalina',
+          'Cetirizina', 'Ciprofloxacina', 'Salbutamol', 'Clotrimazol', 'Escitalopram'
+        ];
+        const labs = ['Ethical', 'Sued', 'Rowe', 'Magnachem', 'MK', 'Bayer', 'Denk', 'Acromax', 'Alfa', 'Caplin Point'];
+        const doses = ['5mg', '10mg', '20mg', '50mg', '100mg', '400mg', '500mg', '800mg', '120ml', '30g'];
+        const forms = ['Tabletas Caja x 30', 'Cápsulas Caja x 14', 'Jarabe Frasco', 'Crema Tubo', 'Capletas Venta al Detalle Unidad'];
+
+        const PARTNER_COUNT = 45000;
+        const PEYA_COUNT = 5000;
+
+        const partnerRows = new Array(PARTNER_COUNT);
+        for (let i = 0; i < PARTNER_COUNT; i++) {
+          const mol = molecules[i % molecules.length];
+          const lab = labs[(i * 3) % labs.length];
+          const dose = doses[(i * 7) % doses.length];
+          const form = forms[(i * 5) % forms.length];
+          const skuNum = 100000 + i;
+          const bcode = '7460' + String(100000000 + i);
+          partnerRows[i] = {
+            "sku": i % 40 === 0 ? `${skuNum}XX` : String(skuNum),
+            "name": `${mol} ${lab} ${dose} ${form} Lote-${i % 9000}`,
+            "price": ((i % 90) * 15 + 25).toFixed(2),
+            "active": i % 7 === 0 ? "False" : "True",
+            "barcode 1": bcode,
+            "category 1": "Farmacia General"
+          };
+        }
+
+        const peyaRows = new Array(PEYA_COUNT);
+        for (let j = 0; j < PEYA_COUNT; j++) {
+          const targetIdx = (j * 9) % PARTNER_COUNT;
+          const target = partnerRows[targetIdx];
+          const mode = j % 5;
+          peyaRows[j] = {
+            "product name": mode === 4 ? target.name.replace('Caja x 30', 'Comprimidos') : target.name,
+            "sku": mode === 0 ? '' : (mode === 1 ? 'xx' + target.sku : target.sku),
+            "barcode": mode === 2 ? '' : target["barcode 1"],
+            "categoria": "KVI Farmacia",
+            "estado kvi": "Activo"
+          };
+        }
+
+        AppState.rawRows1 = peyaRows;
+        AppState.headers1 = Object.keys(peyaRows[0]);
+        AppState.rawRows2 = partnerRows;
+        AppState.headers2 = Object.keys(partnerRows[0]);
+
+        populateMappingSelects(1, AppState.headers1);
+        populateMappingSelects(2, AppState.headers2);
+
+        document.getElementById('file1NameLabel').textContent = `PedidosYa_SuperCatalogo_${PEYA_COUNT.toLocaleString()}.csv`;
+        document.getElementById('file2NameLabel').textContent = `Partner_SuperCatalogo_${PARTNER_COUNT.toLocaleString()}.xlsx`;
+        document.getElementById('statusFile1').className = 'badge-pill bg-emerald-100 text-emerald-800';
+        document.getElementById('statusFile1').innerHTML = `<i class="fa-solid fa-bolt"></i> ${PEYA_COUNT.toLocaleString()} filas`;
+        document.getElementById('statusFile2').className = 'badge-pill bg-emerald-100 text-emerald-800';
+        document.getElementById('statusFile2').innerHTML = `<i class="fa-solid fa-bolt"></i> ${PARTNER_COUNT.toLocaleString()} filas`;
+
+        updateReadyState();
+        runReconciliationEngine();
+      }, 60);
+    }
+
+    document.getElementById('btnLoadRealDemo').addEventListener('click', loadRealPharmacyDemo);
+    document.getElementById('btnStressTest').addEventListener('click', runStressSimulation50k);
+
+    /***************************************************************************
+     * 13. EXPORTACIÓN MULTIPESTAÑA EXCEL (.XLSX) Y CSV
+     ***************************************************************************/
+    function buildExportDatasets() {
+      const conciliacion = AppState.matchResults.map(r => ({
+        "Nombre_PedidosYa": r.peyaName,
+        "SKU_PedidosYa_Actual": r.peyaSku || '',
+        "Tenía_SKU": r.peyaHasSku ? 'SI' : 'NO',
+        "Barcode_PedidosYa": r.peyaBarcode || '',
+        "Codigo_Farmaceutico_ATC": r.pharmaCode,
+        "Metodo_Match": r.matchLabel,
+        "Score_Similitud_%": r.matchScore,
+        "SKU_Partner_Sugerido": r.partnerMatched ? r.partnerMatched.sku : '',
+        "Nombre_Partner_Equivalente": r.partnerMatched ? r.partnerMatched.name : '',
+        "Barcode_Partner": r.partnerMatched ? r.partnerMatched.barcode : '',
+        "Precio_Partner": r.partnerMatched ? r.partnerMatched.price : '',
+        "Activo_en_Partner": r.partnerMatched ? (r.partnerMatched.active ? 'TRUE' : 'FALSE') : '',
+        "Alerta_Dosis_Distinta": r.doseMismatch ? 'ALERTA_DOSIS' : 'OK',
+        "Alerta_Unidad_vs_Caja": r.unitBoxMismatch ? 'ALERTA_PRESENTACION' : 'OK'
+      }));
+
+      const sinSkuResueltos = AppState.matchResults
+        .filter(r => !r.peyaHasSku && r.partnerMatched)
+        .map(r => ({
+          "Nombre_PedidosYa_Sin_SKU": r.peyaName,
+          "Barcode_Usado": r.peyaBarcode || r.partnerMatched.barcode || '',
+          "Codigo_Farmaceutico_ATC": r.pharmaCode,
+          "Metodo_Resolucion": r.matchLabel,
+          "Nuevo_SKU_a_Asignar": r.partnerMatched.sku,
+          "Nombre_en_Partner": r.partnerMatched.name,
+          "Precio_Partner": r.partnerMatched.price,
+          "Revision_Dosis": r.doseMismatch ? 'REVISAR_DOSIS' : 'OK'
+        }));
+
+      const duplicadosRows = [];
+      AppState.duplicateGroups.forEach(g => {
+        const master = g.members[g.masterIndex];
+        g.members.forEach((m, idx) => {
+          const isMaster = idx === g.masterIndex;
+          duplicadosRows.push({
+            "Grupo_ID": g.groupId,
+            "Catalogo_Origen": g.source === 'PEYA' ? 'PedidosYa' : 'Partner',
+            "Codigo_Farmaceutico": g.pharmaCode,
+            "SKU": m.sku,
+            "Nombre_Producto": m.name,
+            "Barcode": m.barcode,
+            "Precio": m.price,
+            "Activo_Actual": m.active ? 'TRUE' : 'FALSE',
+            "Accion_Depuracion": isMaster ? 'CONSERVAR (SKU MAESTRO)' : 'DESACTIVAR / DEPURAR',
+            "SKU_Maestro_Referencia": master ? master.sku : '',
+            "Prioridad": g.isCriticalActive ? 'CRITICO_2+_ACTIVOS' : (g.hasPriceAlert ? 'ALERTA_PRECIO_3X' : 'NORMAL')
+          });
+        });
+      });
+
+      return { conciliacion, duplicadosRows, sinSkuResueltos };
+    }
+
+    document.getElementById('btnExportExcel').addEventListener('click', () => {
+      if (AppState.matchResults.length === 0) return;
+      showToast('Generando libro Excel (.xlsx) con 3 pestañas...', 'info');
+      setTimeout(() => {
+        try {
+          const { conciliacion, duplicadosRows, sinSkuResueltos } = buildExportDatasets();
+          const wb = XLSX.utils.book_new();
+
+          const ws1 = XLSX.utils.json_to_sheet(conciliacion);
+          XLSX.utils.book_append_sheet(wb, ws1, 'Conciliacion_PedidosYa');
+
+          const ws2 = XLSX.utils.json_to_sheet(
+            duplicadosRows.length > 0 ? duplicadosRows : [{ "Info": "Sin duplicados detectados" }]
+          );
+          XLSX.utils.book_append_sheet(wb, ws2, 'Duplicados_Depurar');
+
+          const ws3 = XLSX.utils.json_to_sheet(
+            sinSkuResueltos.length > 0 ? sinSkuResueltos : [{ "Info": "No hubo productos sin SKU resueltos" }]
+          );
+          XLSX.utils.book_append_sheet(wb, ws3, 'Sin_SKU_Resueltos');
+
+          const stamp = new Date().toISOString().slice(0, 10);
+          XLSX.writeFile(wb, `PedidosYa_PharmaMatch_Reporte_${stamp}.xlsx`);
+          showToast('Reporte Excel exportado correctamente.', 'success');
+        } catch (err) {
+          showToast('Error al exportar Excel: ' + err.message, 'error');
+        }
+      }, 50);
+    });
+
+    document.getElementById('btnExportCSV').addEventListener('click', () => {
+      if (AppState.matchResults.length === 0) return;
+      const { conciliacion } = buildExportDatasets();
+      const csv = Papa.unparse(conciliacion);
+      const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PedidosYa_PharmaMatch_Conciliacion_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Archivo CSV exportado con codificación UTF-8.', 'success');
+    });
+  </script>
+</body>
+</html>
